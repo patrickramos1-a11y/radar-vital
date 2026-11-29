@@ -15,16 +15,19 @@ describe("Avisos e Lembretes públicos", () => {
     expect(activeView(module, "/avisos", "")).toBe("avisos");
   });
 
-  it("apresenta e filtra as duas classes de avisos sem autenticar", () => {
+  it("mostra alertas por empresa e lembretes primeiro, mantendo comunicados separados", () => {
     render(<PublicNotices />);
     expect(screen.getByRole("heading", { name: "Avisos e Lembretes" })).toBeInTheDocument();
-    const notice = publicNotices.find((item) => item.kind === "aviso")!;
+    const alert = publicNotices.find((item) => item.kind === "alerta")!;
     const reminder = publicNotices.find((item) => item.kind === "lembrete")!;
-    expect(screen.getByRole("heading", { name: notice.title })).toBeInTheDocument();
+    const announcement = publicNotices.find((item) => item.kind === "comunicado")!;
+    expect(screen.getByText(alert.company!)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: alert.title })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: reminder.title })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Lembretes" }));
-    expect(screen.queryByRole("heading", { name: notice.title })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Fonte/ })).toHaveAttribute("href", reminder.source.url);
+    expect(screen.queryByRole("heading", { name: announcement.title })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Comunicados" }));
+    expect(screen.queryByRole("heading", { name: alert.title })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Fonte/ })).toHaveAttribute("href", announcement.source.url);
     expect(screen.queryByRole("button", { name: /login|entrar/i })).not.toBeInTheDocument();
   });
 

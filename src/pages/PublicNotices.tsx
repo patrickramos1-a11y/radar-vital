@@ -6,15 +6,14 @@ import { Button } from "@/components/ui/button";
 import { formatPublicNoticeDate, publicNotices } from "@/features/public-notices/notices";
 
 const filters = [
-  { key: "todos", label: "Todos" },
-  { key: "aviso", label: "Avisos" },
-  { key: "lembrete", label: "Lembretes" },
+  { key: "alertas", label: "Alertas e lembretes" },
+  { key: "comunicados", label: "Comunicados" },
 ] as const;
 
 export default function PublicNotices() {
-  const [filter, setFilter] = useState<typeof filters[number]["key"]>("todos");
-  const visible = publicNotices.filter((notice) => filter === "todos" || notice.kind === filter)
-    .sort((a, b) => b.publishedOn.localeCompare(a.publishedOn));
+  const [filter, setFilter] = useState<typeof filters[number]["key"]>("alertas");
+  const visible = publicNotices.filter((notice) => (notice.kind === "comunicado") === (filter === "comunicados"))
+    .sort((a, b) => Number(b.kind === "alerta") - Number(a.kind === "alerta") || b.publishedOn.localeCompare(a.publishedOn));
 
   return (
     <AppLayout>
@@ -23,7 +22,7 @@ export default function PublicNotices() {
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
             <CalendarDays className="size-6 shrink-0" aria-hidden="true" /> Avisos e Lembretes
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Atualizações de interesse da equipe, com orientações e fontes públicas.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Acompanhe publicações oficiais por empresa e lembretes de ação. Notícias gerais ficam em Comunicados.</p>
         </header>
         <div role="group" aria-label="Filtrar avisos e lembretes" className="flex flex-wrap gap-2">
           {filters.map(({ key, label }) => (
@@ -36,10 +35,11 @@ export default function PublicNotices() {
             {visible.map((notice) => (
               <li key={notice.id} className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">{notice.kind === "aviso" ? "Aviso" : "Lembrete"}</Badge>
+                  <Badge variant="outline">{notice.kind === "alerta" ? "Alerta" : notice.kind === "lembrete" ? "Lembrete" : "Comunicado"}</Badge>
                   <Badge variant="secondary">{notice.category}</Badge>
                   <time className="text-xs text-muted-foreground" dateTime={notice.publishedOn}>{formatPublicNoticeDate(notice.publishedOn)}</time>
                 </div>
+                {notice.company && <p className="mb-1 text-sm font-medium text-muted-foreground">{notice.company}</p>}
                 <h2 className="break-words text-lg font-semibold">{notice.title}</h2>
                 <p className="mt-2 max-w-prose text-sm">{notice.summary}</p>
                 <p className="mt-2 max-w-prose text-sm"><strong>Próximo passo:</strong> {notice.nextStep}</p>

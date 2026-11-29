@@ -1,6 +1,7 @@
 export type PublicNotice = {
   id: string;
-  kind: "aviso" | "lembrete";
+  kind: "alerta" | "lembrete" | "comunicado";
+  company?: string;
   category: "Ambiental" | "SST" | "Operacional";
   title: string;
   summary: string;
@@ -12,8 +13,22 @@ export type PublicNotice = {
 // Somente informações verificadas em fontes oficiais e próprias para a internet.
 export const publicNotices: PublicNotice[] = [
   {
+    id: "benevides-teu-acai-lo-doe-1399018",
+    kind: "alerta",
+    category: "Ambiental",
+    company: "Teu Açaí · Benevides",
+    title: "Concessão de LO publicada no Diário Oficial",
+    summary: "O Diário Oficial do Pará publicou a concessão da LO nº 202600000137, processo L202600002039.",
+    nextStep: "Guardar o recorte oficial e conferir no órgão emissor se é necessário juntá-lo ao processo.",
+    publishedOn: "2026-11-26",
+    source: {
+      label: "Diário Oficial do Pará · pág. 97",
+      url: "https://www.ioepa.com.br/pages/2026/2026.11.26.DOE.pdf#page=97",
+    },
+  },
+  {
     id: "pa-coema-impacto-local-2026-11",
-    kind: "aviso",
+    kind: "comunicado",
     category: "Ambiental",
     title: "Coema aprova mudanças no licenciamento de impacto local",
     summary: "O Conselho aprovou novas definições para as atividades de impacto local e a competência dos municípios. Também aprovou critérios para o gerenciamento de lixiviados de aterros sanitários.",
