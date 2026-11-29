@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ArrowUpRight, CalendarDays } from "@/components/icones";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPublicNoticeDate, publicNotices } from "@/features/public-notices/notices";
 
+const TeamAlerts = lazy(() => import("@/features/team-alerts/TeamAlerts").then((module) => ({ default: module.TeamAlerts })));
+
 const filters = [
   { key: "alertas", label: "Alertas e lembretes" },
+  { key: "clientes", label: "Alertas de clientes" },
   { key: "comunicados", label: "Comunicados" },
 ] as const;
 
@@ -30,7 +33,7 @@ export default function PublicNotices() {
               variant={filter === key ? "default" : "outline"} onClick={() => setFilter(key)}>{label}</Button>
           ))}
         </div>
-        {visible.length === 0 ? <p role="status" className="rounded-xl border p-5 text-muted-foreground">Nenhum item nesta visão.</p> : (
+        {filter === "clientes" ? <Suspense fallback={<p role="status">Carregando área da equipe…</p>}><TeamAlerts /></Suspense> : visible.length === 0 ? <p role="status" className="rounded-xl border p-5 text-muted-foreground">Nenhum item nesta visão.</p> : (
           <ul className="grid gap-3">
             {visible.map((notice) => (
               <li key={notice.id} className="min-w-0 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">

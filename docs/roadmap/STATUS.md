@@ -10,6 +10,11 @@ Atualizado em: 2026-11-26
   o feed público para conversas, documentos ou dados privados de clientes.
   Fonte editorial: `src/features/public-notices/notices.ts`.
 
+## Acesso da equipe por PIN (2026-11-29)
+
+- Área exclusiva de alertas por cliente, com fluxo inspirado no Ramos Compras.
+  Não modifica o acesso público atual. Ver [operacao e testes](RADAR_ALERTAS_INTERNOS_PIN.md).
+
 ## Entrega recente
 
 - Escopo de jornada por nucleo: implementado na branch de integracao em
