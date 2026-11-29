@@ -4,7 +4,7 @@ import { activeModule, activeView, navigationModules } from "./navigationModel";
 describe("global navigation routes", () => {
   it("keeps every module and view linked to an existing application route", () => {
     const knownPaths = new Set([
-      "/", "/dashboard", "/comentarios", "/relatorios-pdf", "/config",
+      "/", "/dashboard", "/avisos", "/comentarios", "/relatorios-pdf", "/config",
       "/jackbox", "/jackbox-unificado", "/processos", "/central-entregas",
       "/universo-ramos", "/universo-ramos/plano-mestre", "/auditorias", "/tesouro",
     ]);

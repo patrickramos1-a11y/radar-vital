@@ -1,7 +1,7 @@
 import React from "react";
 import { useLocation } from "react-router-dom";
 import { NavLink } from "@/components/NavLink";
-import { Settings, LayoutDashboard, Box, MessageSquare, FileUp, LucideIcon, BarChart3, Target, Globe2, ShieldCheck, Landmark } from "@/components/icones";
+import { Settings, LayoutDashboard, Box, MessageSquare, FileUp, LucideIcon, BarChart3, Target, Globe2, ShieldCheck, Landmark, CalendarDays } from "@/components/icones";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter, useSidebar } from "@/components/ui/sidebar";
 
 interface NavItem {
@@ -18,6 +18,7 @@ const navigationItems: NavItem[] = [
   { title: "Central de Entregas", icon: Target, href: "/central-entregas" },
   { title: "Auditorias", icon: ShieldCheck, href: "/auditorias" },
   { title: "Tesouro", icon: Landmark, href: "/tesouro" },
+  { title: "Avisos e Lembretes", icon: CalendarDays, href: "/avisos" },
   { title: "Comentários", icon: MessageSquare, href: "/comentarios" },
   { title: "Relatórios PDF", icon: FileUp, href: "/relatorios-pdf" },
 ];

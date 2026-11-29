@@ -22,6 +22,7 @@ const UniversoRamos = lazy(() => import("./pages/UniversoRamos"));
 const PlanoMestrePreview = lazy(() => import("./pages/PlanoMestrePreview"));
 const Auditorias = lazy(() => import("./pages/Auditorias"));
 const Tesouro = lazy(() => import("./pages/Tesouro"));
+const PublicNotices = lazy(() => import("./pages/PublicNotices"));
 const CommentsPanel = lazy(() => import("./pages/CommentsPanel"));
 const RelatoriosPdf = lazy(() => import("./pages/RelatoriosPdf"));
 const TVMode = lazy(() => import("./pages/TVMode"));
@@ -58,6 +59,7 @@ const App = () => {
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/avisos" element={<PublicNotices />} />
                   <Route path="/comentarios" element={<CommentsPanel />} />
                   <Route path="/relatorios-pdf" element={<RelatoriosPdf />} />
                   <Route path="/jackbox" element={<JackboxPanel />} />

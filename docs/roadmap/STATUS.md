@@ -2,6 +2,14 @@
 
 Atualizado em: 2026-11-26
 
+## Avisos e Lembretes públicos (2026-11-29)
+
+- Painel AC → Avisos e Lembretes, também no menu lateral. Escopo público
+  aprovado: atualizações verificadas de interesse geral com fonte oficial.
+- Não altera permissões de outras áreas nem usa o banco operacional. Nunca usar
+  o feed público para conversas, documentos ou dados privados de clientes.
+  Fonte editorial: `src/features/public-notices/notices.ts`.
+
 ## Entrega recente
 
 - Escopo de jornada por nucleo: implementado na branch de integracao em
