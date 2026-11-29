@@ -6,6 +6,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ClientProvider } from "@/contexts/ClientContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { noticesEnabled } from "@/features/notices/model";
 const Index = lazy(() => import("./pages/Index"));
 const Config = lazy(() => import("./pages/Config"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -22,6 +23,7 @@ const UniversoRamos = lazy(() => import("./pages/UniversoRamos"));
 const PlanoMestrePreview = lazy(() => import("./pages/PlanoMestrePreview"));
 const Auditorias = lazy(() => import("./pages/Auditorias"));
 const Tesouro = lazy(() => import("./pages/Tesouro"));
+const Notices = lazy(() => import("./pages/Notices"));
 const CommentsPanel = lazy(() => import("./pages/CommentsPanel"));
 const RelatoriosPdf = lazy(() => import("./pages/RelatoriosPdf"));
 const TVMode = lazy(() => import("./pages/TVMode"));
@@ -58,6 +60,7 @@ const App = () => {
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/dashboard" element={<Dashboard />} />
+                  {noticesEnabled && <Route path="/avisos" element={<Notices />} />}
                   <Route path="/comentarios" element={<CommentsPanel />} />
                   <Route path="/relatorios-pdf" element={<RelatoriosPdf />} />
                   <Route path="/jackbox" element={<JackboxPanel />} />

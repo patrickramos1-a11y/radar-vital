@@ -2,6 +2,14 @@
 
 Atualizado em: 2026-11-26
 
+## Piloto de Avisos e Lembretes (2026-11-29)
+
+- Implementação isolada: rota, seleção explícita de leitores/publicadores,
+  importação com revisão e leitura por conta. A flag é desligada por padrão.
+- Nenhuma alteração de produção ou inserção de dados reais. Validação de conta,
+  configuração de audiência e sincronização operacional são etapas de ativação.
+  Ver [RADAR_AVISOS.md](RADAR_AVISOS.md).
+
 ## Entrega recente
 
 - Escopo de jornada por nucleo: implementado na branch de integracao em

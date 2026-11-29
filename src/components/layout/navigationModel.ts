@@ -1,3 +1,4 @@
+import { noticesEnabled } from "@/features/notices/model";
 import type { LucideIcon } from "@/components/icones";
 import {
   Archive, BarChart3, BookOpen, BriefcaseBusiness, CalendarDays,
@@ -19,6 +20,7 @@ export const navigationModules: NavigationModule[] = [
     views: [
       { key: "inicio", label: "Visão geral", href: "/", icon: LayoutDashboard },
       { key: "indicadores", label: "Indicadores", href: "/dashboard", icon: BarChart3 },
+      ...(noticesEnabled ? [{ key: "avisos", label: "Avisos e Lembretes", href: "/avisos", icon: CalendarDays }] : []),
       { key: "comentarios", label: "Comentários", href: "/comentarios", icon: MessageSquare },
       { key: "relatorios", label: "Relatórios PDF", href: "/relatorios-pdf", icon: FileUp },
       { key: "config", label: "Configurações", href: "/config", icon: Settings },
