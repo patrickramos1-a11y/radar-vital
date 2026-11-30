@@ -13,6 +13,20 @@ export type PublicNotice = {
 // Somente informações verificadas em fontes oficiais e próprias para a internet.
 export const publicNotices: PublicNotice[] = [
   {
+    id: "igarape-acu-espaco-vida-lo-doe-1399944",
+    kind: "alerta",
+    category: "Ambiental",
+    company: "Clínica Espaço Vida Ltda. · Igarapé-Açu",
+    title: "Concessão da LO 02/2025 publicada no Diário Oficial",
+    summary: "A edição nº 36.858 do Diário Oficial do Pará publicou a concessão da Licença de Operação nº 02/2025, processo 279/2023, com validade informada até 13/12/2026.",
+    nextStep: "Guardar o recorte oficial. O aviso comprova a publicação da concessão, não a renovação da licença.",
+    publishedOn: "2026-11-30",
+    source: {
+      label: "Diário Oficial do Pará · pág. 163",
+      url: "https://www.ioepa.com.br/pages/2026/2026.11.30.DOE.pdf#page=163",
+    },
+  },
+  {
     id: "benevides-teu-acai-lo-doe-1399018",
     kind: "alerta",
     category: "Ambiental",
