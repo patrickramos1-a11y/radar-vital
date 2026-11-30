@@ -39,6 +39,17 @@ const review = await up({...payload, unit:'Unidade incerta',process_ref:'PROC-PE
 assert.equal(first.ok,true);
 assert.equal(inf.ok,true);
 assert.equal(review.review_state,'in_review');
+const yesterday = await one("select (current_date-1)::text");
+const olderNotice = await up({...payload, alert_type:'notificacao', event_kind:'notificacao_recebida',
+ process_ref:'PROC-COM-PRAZO', original_date:yesterday, proven_deadline:later});
+assert.equal(olderNotice.historical,false,'newly received older-dated notices are actionable');
+const sameProcess = await up({...payload, event_kind:'vistoria_remarcada', process_ref:'PROC-COM-PRAZO', original_date:now});
+assert.equal(sameProcess.historical,false);
+const backfill = await up({...payload, event_kind:'vistoria_registro_antigo', process_ref:'PROC-CARGA', original_date:yesterday, historical:true});
+assert.equal(backfill.historical,true,'explicit backfill remains historical');
+assert.equal((await up({...payload,alert_type:'notificacao',event_kind:'notificacao_recebida',
+ process_ref:'PROC-COM-PRAZO',original_date:yesterday,historical:true})).historical,false,'replay cannot implicitly archive a live event');
+
 await db.exec('reset role; set role anon');
 const feed = (token, pane='unread', {kind=null,search=null,from=null,to=null,offset=0}={}) =>
  one('select public.radar_team_alert_inbox($1,$2,$3,$4,$5,$6,$7)',[token,pane,kind,search,from,to,offset]);
@@ -51,19 +62,23 @@ assert.equal((await mark('inválido',first.id)).ok,false);
 assert.equal((await mark('alfa',review.id)).ok,false);
 assert.equal((await feed('admin','review')).total,1);
 assert.equal((await feed('alfa','review')).total,0);
-assert.equal((await feed('alfa')).counts.vistoria,1);
+assert.equal((await feed('alfa')).counts.vistoria,2);
+const actionable = await feed('alfa','unread',{kind:'notificacao'});
+assert.equal(actionable.alerts[0].id,olderNotice.id);
+assert.equal(actionable.alerts[0].proven_deadline,later);
+assert.equal((await feed('alfa','history',{search:'PROC-CARGA'})).alerts[0].id,backfill.id);
 assert.equal((await feed('alfa')).counts.auto_infracao,1);
 await assert.rejects(db.query('select * from radar_team_private.client_alert_reads'));
 assert.equal((await mark('alfa',first.id)).ok,true);
 assert.equal((await mark('alfa',first.id)).ok,true);
-assert.equal((await feed('alfa')).counts.vistoria,undefined);
-assert.equal((await feed('outra-alfa')).counts.vistoria,1);
+assert.equal((await feed('alfa')).counts.vistoria,1);
+assert.equal((await feed('outra-alfa')).counts.vistoria,2);
 const history = await feed('alfa','history',{kind:'vistoria',search:'instalacao norte',from:now,to:now});
 assert.equal(history.total,1);
 assert.equal(history.alerts[0].status,'Agendada');
 assert.equal(history.alerts[0].proven_deadline,later);
 assert.equal(history.alerts[0].next_step,'Conferir');
-assert.equal((await feed('alfa','history',{search:'aguas'})).total,1);
+assert.equal((await feed('alfa','history',{search:'aguas'})).total,2);
 assert.equal((await feed('alfa','history',{search:'PROC-TESTE'})).total,1);
 assert.equal((await feed('alfa','history',{from:later})).total,0);
 assert.equal((await feed('beta','history',{search:'PROC-TESTE'})).total,0);
@@ -73,9 +88,9 @@ const newEvent = await up({...payload, event_kind:'vistoria_remarcada'});
 assert.notEqual(newEvent.id,first.id);
 await db.exec('reset role; set role anon');
 assert.equal((await feed('alfa','history')).alerts[0].id,first.id);
-assert.equal((await feed('alfa','unread',{kind:'vistoria'})).alerts[0].id,newEvent.id);
+assert.ok((await feed('alfa','unread',{kind:'vistoria'})).alerts.some((row) => row.id===newEvent.id));
 assert.equal((await mark('alfa',first.id,false)).ok,true);
-assert.equal((await feed('alfa')).counts.vistoria,2);
+assert.equal((await feed('alfa')).counts.vistoria,3);
 await db.exec('reset role');
 await db.query(`insert into radar_team_private.client_alerts(integration_id,event_key,client_id,client_name_reported,unit,
  process_ref,alert_type,event_kind,summary,original_date,status,next_step,review_state,is_historical)
@@ -85,8 +100,8 @@ await db.query(`insert into radar_team_private.client_alerts(integration_id,even
  from generate_series(1,410) i`,[a]);
 await db.exec('set role anon');
 const archive = await feed('alfa','history',{offset:390});
-assert.equal(archive.total,410);
-assert.equal(archive.alerts.length,20);
+assert.equal(archive.total,411);
+assert.equal(archive.alerts.length,21);
 assert.equal((await feed('alfa','history',{search:'arquivo-antigo'})).alerts[0].process_ref,'ARQUIVO-ANTIGO');
 assert.equal((await feed('beta','history',{search:'arquivo-antigo'})).total,0);
 await db.close();

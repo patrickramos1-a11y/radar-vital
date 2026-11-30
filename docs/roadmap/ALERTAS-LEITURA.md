@@ -14,3 +14,8 @@ Antes do deploy, validar a migração aditiva 0026 em banco de teste e seguir a
 política de lançamento do projeto, incluindo backup e conferência em
 produção. Aplicar a migração antes da interface. Os RPCs anteriores continuam
 disponíveis e não é necessário apagar ou importar registros para testar.
+
+O primeiro lançamento em operação entra na fila ainda que a ocorrência seja
+de data anterior. A importação histórica usa a opção explícita `historical: true`.
+Eventos distintos de um processo são independentes e não arquivam seus
+vizinhos; reenvio não transforma um alerta operacional em histórico.

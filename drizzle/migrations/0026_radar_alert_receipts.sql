@@ -102,6 +102,26 @@ alter table radar_team_private.client_alerts drop constraint client_alerts_alert
   add constraint client_alerts_alert_type_check check
     (alert_type in ('notificacao','vistoria','protocolo','emissao','auto_infracao'));
 
+-- Preserve the review guard, but only an explicit backfill starts in history.
+create or replace function radar_team_private.guard_client_alert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.client_id is not null and not exists (select 1 from public.clients where id=new.client_id and is_active and client_type='AC') then
+    raise exception 'client_not_active_ac';
+  end if;
+  if new.review_state<>'discarded' and not exists (
+    select 1 from radar_team_private.confirmed_client_units u
+    where u.client_id=new.client_id and u.unit_normalized=radar_team_private.norm(new.unit)
+  ) then
+    new.review_state := 'in_review'; new.review_reason := case when new.client_id is null then 'client_not_confirmed' else 'unit_not_confirmed' end;
+  elsif new.review_state<>'discarded' and new.client_id is not null then
+    new.review_state := 'published'; new.review_reason := null;
+  end if;
+  if new.review_state<>'published' or new.is_historical then new.notify := false; end if;
+  if TG_OP='UPDATE' then new.notify := false; end if;
+  return new;
+end $$;
+
 create or replace function public.ramon_upsert_alert(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -165,15 +185,7 @@ begin
   v_key := concat_ws('|', coalesce(v_client_id::text,'?'||radar_team_private.norm(v_name)),
     radar_team_private.norm(v_process), v_type, v_kind, v_date::text);
 
-  -- An older event than one already stored for the same process is history: no notification.
-  if exists (select 1 from radar_team_private.client_alerts a where a.integration_id='ramon'
-      and a.event_key <> v_key and radar_team_private.norm(a.process_ref)=radar_team_private.norm(v_process)
-      and a.client_id is not distinct from v_client_id
-      and (v_client_id is not null or radar_team_private.norm(a.client_name_reported)=radar_team_private.norm(v_name))
-      and a.original_date > v_date) then
-    v_hist := true;
-  end if;
-
+  -- Occurrence date orders cards, but does not decide whether an event was read.
   select * into v_existing from radar_team_private.client_alerts where integration_id='ramon' and event_key=v_key for update;
   v_found := found;
   if v_found then
@@ -182,7 +194,7 @@ begin
       deadline_evidence=nullif(p->>'deadline_evidence',''), next_step=p->>'next_step',
       source_ref=coalesce(nullif(p->>'source_ref',''),source_ref),
       review_state=case when review_state='discarded' then review_state else v_review end,
-      review_reason=v_reason, is_historical=is_historical or v_hist, updated_at=now()
+      review_reason=v_reason, updated_at=now()
     where id=v_existing.id returning id into v_id;
   else
     insert into radar_team_private.client_alerts (integration_id,event_key,client_id,client_name_reported,unit,process_ref,
@@ -192,11 +204,6 @@ begin
       p->>'status',v_deadline,nullif(p->>'deadline_evidence',''),p->>'next_step',nullif(p->>'source_ref',''),
       v_review,v_reason,v_hist,(v_review='published' and not v_hist))
     returning id into v_id;
-    if not v_hist then
-      update radar_team_private.client_alerts a set is_historical=true, notify=false
-        where a.integration_id='ramon' and a.id<>v_id and a.client_id is not distinct from v_client_id
-          and radar_team_private.norm(a.process_ref)=radar_team_private.norm(v_process) and a.original_date < v_date;
-    end if;
   end if;
   update radar_team_private.integrations set last_used_at=now() where id='ramon';
   return jsonb_build_object('ok',true,'id',v_id,'created',not v_found,'review_state',
