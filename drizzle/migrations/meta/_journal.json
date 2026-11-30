@@ -183,6 +183,13 @@
       "when": 1796075746603,
       "tag": "0025_index_ramon_oauth_grants_collaborator",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796075747603,
+      "tag": "0026_radar_alert_receipts",
+      "breakpoints": true
     }
   ]
 }
