@@ -16,3 +16,11 @@
 - [x] Validar API e tela com dados fictícios e entregar instruções sem credenciais.
 - [ ] Confirmar modalidade do Ramon no ChatGPT e testar a conexão lá (depende de resposta/configuração do usuário).
 - [ ] Republicar a tela no domínio publicado (depende de publicação autorizada).
+
+# Ramon — MCP privado com OAuth
+- [ ] Registrar autorização de login separado sem substituir o PIN.
+- [ ] Criar autorização revogável e RPCs restritas para OAuth; validar com dados fictícios.
+- [ ] Substituir o catálogo MCP público pelos dois comandos privados de alertas.
+- [ ] Implementar entrada, recuperação de senha, consentimento e revogação.
+- [ ] Extrair catálogo, testar, publicar e conferir endereço externo.
+- [ ] Autorizar a conta real e testar no ChatGPT (depende da entrada e aprovação de Patrick).

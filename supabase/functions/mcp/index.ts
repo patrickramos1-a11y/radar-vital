@@ -3,9 +3,9 @@
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
 // src/lib/mcp/index.ts
-import { defineMcp } from "npm:@lovable.dev/mcp-js@3.6.0";
+import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@3.6.0";
 
-// src/lib/mcp/tools/list-clients.ts
+// src/lib/mcp/tools/lookup-alert-clients.ts
 import { defineTool } from "npm:@lovable.dev/mcp-js@3.6.0";
 import { z } from "npm:zod@^3.25.76";
 
@@ -46,100 +46,75 @@ function supabasePublishableKey() {
   if (legacy) return legacy;
   throw new Error("SUPABASE_PUBLISHABLE_KEY, SUPABASE_PUBLISHABLE_KEYS, or SUPABASE_ANON_KEY is required");
 }
-function supabaseAnon() {
+function supabaseForUser(ctx) {
+  const token = ctx.getToken();
+  if (!ctx.isAuthenticated() || !token) throw new Error("Autoriza\xE7\xE3o OAuth necess\xE1ria.");
   return createClient(supabaseProjectUrl(), supabasePublishableKey(), {
+    global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
 }
 
-// src/lib/mcp/tools/list-clients.ts
-var list_clients_default = defineTool({
-  name: "list_clients",
-  title: "Listar clientes",
-  description: "Lista os clientes do Radar (nome, tipo AC/AV, munic\xEDpios, status).",
-  inputSchema: {
-    only_active: z.boolean().optional().describe("Se verdadeiro, retorna apenas clientes ativos."),
-    search: z.string().optional().describe("Filtro por parte do nome.")
-  },
+// src/lib/mcp/tools/lookup-alert-clients.ts
+var lookup_alert_clients_default = defineTool({
+  name: "ramon_lookup_clients",
+  title: "Conferir cliente e unidade",
+  description: "Busca at\xE9 dez clientes AC ativos e suas unidades explicitamente confirmadas, com autoriza\xE7\xE3o privada do Ramon.",
+  inputSchema: { query: z.string().trim().min(2).max(140).describe("Parte do nome do cliente; apenas unidades j\xE1 confirmadas s\xE3o retornadas.") },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ only_active, search }) => {
-    let q = supabaseAnon().from("clients").select("id, name, client_type, is_active, municipios, universe_category").order("name").limit(200);
-    if (only_active) q = q.eq("is_active", true);
-    if (search) q = q.ilike("name", `%${search}%`);
-    const { data, error } = await q;
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    const rows = (data ?? []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      client_type: c.client_type,
-      is_active: c.is_active,
-      municipios: c.municipios ?? [],
-      universe_category: c.universe_category
-    }));
-    return { content: [{ type: "text", text: JSON.stringify(rows) }], structuredContent: { clients: rows } };
+  handler: async ({ query }, ctx) => {
+    const { data, error } = await supabaseForUser(ctx).rpc("ramon_oauth_lookup_clients", { p_query: query });
+    if (error) return { content: [{ type: "text", text: "Consulta recusada. A conta precisa de autoriza\xE7\xE3o ativa do administrador." }], isError: true };
+    return { content: [{ type: "text", text: JSON.stringify({ clients: data ?? [] }) }] };
   }
 });
 
-// src/lib/mcp/tools/list-collaborators.ts
+// src/lib/mcp/tools/upsert-client-alert.ts
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@3.6.0";
-var list_collaborators_default = defineTool2({
-  name: "list_collaborators",
-  title: "Listar colaboradores",
-  description: "Lista os colaboradores ativos do Radar (nome, fun\xE7\xE3o).",
-  inputSchema: {},
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async () => {
-    const { data, error } = await supabaseAnon().from("collaborators").select("id, name, role").eq("is_active", true).order("name");
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    const rows = (data ?? []).map((c) => ({ id: c.id, name: c.name, role: c.role }));
-    return { content: [{ type: "text", text: JSON.stringify(rows) }], structuredContent: { collaborators: rows } };
-  }
-});
-
-// src/lib/mcp/tools/list-tasks.ts
-import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@3.6.0";
 import { z as z2 } from "npm:zod@^3.25.76";
-var list_tasks_default = defineTool3({
-  name: "list_tasks",
-  title: "Listar tarefas",
-  description: "Lista tarefas do Radar, com filtros opcionais por cliente, respons\xE1vel e situa\xE7\xE3o.",
+var date = z2.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var upsert_client_alert_default = defineTool2({
+  name: "ramon_upsert_alert",
+  title: "Registrar alerta interno do Ramon",
+  description: "Cria ou atualiza apenas um evento do Ramon, sem duplicar; cliente ou unidade n\xE3o confirmados ficam em revis\xE3o e eventos antigos ficam como hist\xF3rico.",
   inputSchema: {
-    client_id: z2.string().uuid().optional().describe("ID do cliente."),
-    assignee: z2.string().optional().describe("Nome do respons\xE1vel (ex.: Patrick)."),
-    include_completed: z2.boolean().optional().describe("Incluir tarefas conclu\xEDdas (padr\xE3o: n\xE3o)."),
-    limit: z2.number().int().min(1).max(200).optional().describe("M\xE1ximo de tarefas (padr\xE3o 100).")
+    client_id: z2.string().uuid().nullable().optional().describe("UUID confirmado pela busca; omita se ainda n\xE3o confirmado."),
+    client_name: z2.string().trim().min(1).max(140).describe("Nome exato do cliente."),
+    unit: z2.string().trim().min(1).max(140).describe("Filial ou instala\xE7\xE3o, nunca munic\xEDpio; n\xE3o confirmada fica em revis\xE3o."),
+    alert_type: z2.enum(["notificacao", "vistoria", "protocolo", "emissao"]).describe("Tipo comprovado do evento."),
+    event_kind: z2.string().trim().min(1).max(60).describe("Evento est\xE1vel: vistoria_agendada, vistoria_remarcada, vistoria_realizada, protocolo_realizado ou licenca_emitida."),
+    process_ref: z2.string().trim().min(1).max(120).describe("Refer\xEAncia est\xE1vel do processo, sem dados pessoais."),
+    summary: z2.string().trim().min(1).max(1200).describe("Resumo sanitizado, sem e-mail completo, anexos, dados pessoais ou links privados."),
+    original_date: date.describe("Data original do evento, AAAA-MM-DD; preserve nos reenvios do mesmo evento."),
+    status: z2.string().trim().min(1).max(70).describe("Situa\xE7\xE3o comprovada; protocolo n\xE3o significa licen\xE7a emitida."),
+    proven_deadline: date.nullable().optional().describe("Prazo somente quando comprovado."),
+    deadline_evidence: z2.string().trim().max(300).nullable().optional().describe("Evid\xEAncia do prazo; obrigat\xF3ria quando proven_deadline for informado."),
+    next_step: z2.string().trim().min(1).max(500).describe("Pr\xF3ximo passo, sem inventar prazo ou respons\xE1vel."),
+    source_ref: z2.string().trim().max(200).nullable().optional().describe("Refer\xEAncia interna opaca para auditoria, sem link privado do Gmail."),
+    historical: z2.boolean().optional().describe("true para hist\xF3rico, sem nova notifica\xE7\xE3o e sem sobrescrever eventos recentes.")
   },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ client_id, assignee, include_completed, limit }) => {
-    let q = supabaseAnon().from("tasks").select("id, title, client_id, assigned_to, priority, status, completed, due_date, scheduled_for, created_at").order("created_at", { ascending: false }).limit(limit ?? 100);
-    if (!include_completed) q = q.eq("completed", false);
-    if (client_id) q = q.eq("client_id", client_id);
-    if (assignee) q = q.contains("assigned_to", [assignee]);
-    const { data, error } = await q;
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    const rows = (data ?? []).map((t) => ({
-      id: t.id,
-      title: t.title,
-      client_id: t.client_id,
-      assigned_to: t.assigned_to ?? [],
-      priority: t.priority,
-      status: t.status,
-      completed: t.completed,
-      due_date: t.due_date,
-      scheduled_for: t.scheduled_for,
-      created_at: t.created_at
-    }));
-    return { content: [{ type: "text", text: JSON.stringify(rows) }], structuredContent: { tasks: rows } };
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const { data, error } = await supabaseForUser(ctx).rpc("ramon_oauth_upsert_alert", { p: input });
+    if (error) return { content: [{ type: "text", text: "Publica\xE7\xE3o recusada. Confira a autoriza\xE7\xE3o da conta e os campos do alerta." }], isError: true };
+    const ok = data && typeof data === "object" && !Array.isArray(data) && data.ok === true;
+    return { content: [{ type: "text", text: JSON.stringify(data) }], isError: !ok };
   }
 });
 
 // src/lib/mcp/index.ts
+var projectRef = "ixiffabjunvpoizdhwtk";
 var mcp_default = defineMcp({
   name: "painel-de-clientes-sisramos",
   title: "PAINEL DE CLIENTES - SISRAMOS",
-  version: "0.1.0",
-  instructions: "Consulta somente leitura do Radar: clientes, colaboradores ativos e tarefas.",
-  tools: [list_clients_default, list_collaborators_default, list_tasks_default]
+  version: "1.0.0",
+  auth: auth.oauth.issuer({
+    issuer: `https://${projectRef}.supabase.co/auth/v1`,
+    acceptedAudiences: "authenticated",
+    requireOAuthClientClaim: true
+  }),
+  instructions: "Integra\xE7\xE3o privada do Ramon para alertas internos. Consulte clientes AC ativos e unidades confirmadas antes de registrar. N\xE3o envie e-mails completos, anexos, dados pessoais ou links privados. Cliente/unidade n\xE3o confirmados ficam em revis\xE3o. Preserve cliente, processo, tipo, evento e data original nos reenvios. Eventos diferentes devem permanecer separados. Dados antigos entram como hist\xF3rico; n\xE3o invente prazos e n\xE3o confunda protocolo com emiss\xE3o. A autoriza\xE7\xE3o \xE9 restrita e revog\xE1vel; n\xE3o oferece acesso ao restante do Radar.",
+  tools: [lookup_alert_clients_default, upsert_client_alert_default]
 });
 
 // lovable-mcp-supabase-entry.ts

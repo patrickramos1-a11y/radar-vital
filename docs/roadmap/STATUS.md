@@ -1,6 +1,13 @@
 # Estado de Execucao
 
-Atualizado em: 2026-11-26
+Atualizado em: 2026-11-30
+
+## Ramon — MCP privado OAuth (EM ANDAMENTO)
+
+- D-027: login separado autorizado, sem perfil adicional e sem substituir PIN.
+- OAuth ativado; e-mail ja habilitado; Google e Lovable habilitados nesta entrega.
+- Em implementacao: vinculo administrativo privado, comandos restritos,
+  entrada/recuperacao/consentimento, testes ficticios e verificacao de publicacao.
 
 ## Avisos e Lembretes públicos (2026-11-29)
 

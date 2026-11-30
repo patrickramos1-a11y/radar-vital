@@ -28,6 +28,10 @@ const CommentsPanel = lazy(() => import("./pages/CommentsPanel"));
 const RelatoriosPdf = lazy(() => import("./pages/RelatoriosPdf"));
 const TVMode = lazy(() => import("./pages/TVMode"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const IntegrationLogin = lazy(() => import("./features/ramon-oauth/IntegrationLogin"));
+const IntegrationResetPassword = lazy(() => import("./features/ramon-oauth/IntegrationResetPassword"));
+const IntegrationConnection = lazy(() => import("./features/ramon-oauth/IntegrationConnection"));
+const OAuthConsent = lazy(() => import("./features/ramon-oauth/OAuthConsent"));
 
 
 
@@ -47,6 +51,13 @@ const App = () => {
     <TooltipProvider>
       <BrowserRouter>
         <AuthProvider>
+          <Suspense fallback={<div className="grid min-h-screen place-items-center bg-background text-sm text-muted-foreground">Carregando…</div>}>
+          <Routes>
+            <Route path="/integracoes/login" element={<IntegrationLogin />} />
+            <Route path="/integracoes/reset-password" element={<IntegrationResetPassword />} />
+            <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
+            <Route path="/integracoes/ramon" element={<PinGate><IntegrationConnection /></PinGate>} />
+            <Route path="*" element={
           <PinGate>
           <ClientProvider>
               <Toaster />
@@ -80,6 +91,9 @@ const App = () => {
               </Suspense>
           </ClientProvider>
           </PinGate>
+            } />
+          </Routes>
+          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

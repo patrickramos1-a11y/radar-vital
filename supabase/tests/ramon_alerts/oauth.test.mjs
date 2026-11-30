@@ -1,0 +1,73 @@
+// All accounts, PIN session stubs and clients below are fictitious and isolated.
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const db = new PGlite();
+await db.exec(`
+ create role anon; create role authenticated; create role service_role;
+ create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.user',true),'')::uuid $$;
+ create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('test.claims',true),''),'{}')::jsonb $$;
+ grant usage on schema auth to authenticated;
+ create table public.clients(id uuid primary key default gen_random_uuid(),name text not null,is_active boolean not null default true,client_type text not null default 'AC',municipios text[]);
+ create table public.collaborators(id uuid primary key default gen_random_uuid(),name text not null,role text not null default 'colaborador',is_active boolean not null default true);
+ create table public.client_collaborator_assignments(client_id uuid,collaborator_id uuid);
+ create schema radar_team_private;
+ create function radar_team_private.session_collaborator(p_token text) returns uuid language sql as $$ select nullif(p_token,'')::uuid $$;
+`);
+for (const path of ['20261130210000_ramon_client_alerts.sql','20261130211000_ramon_alert_safety.sql','20261130212000_ramon_private_authorization.sql']) {
+ await db.exec(readFileSync(new URL(`../../migrations/${path}`,import.meta.url),'utf8'));
+}
+await db.exec(readFileSync(new URL('../../../drizzle/migrations/0024_ramon_private_oauth_authorization.sql',import.meta.url),'utf8'));
+const one = async (sql,params=[]) => Object.values((await db.query(sql,params)).rows[0])[0];
+const admin = await one("insert into collaborators(name,role) values('Administrador fictício','admin') returning id");
+const other = await one("insert into collaborators(name) values('Outro perfil fictício') returning id");
+await db.query('insert into radar_team_private.alert_admins values($1)',[admin]);
+const A = await one("insert into clients(name) values('Cliente Fictício Alfa') returning id");
+const OFF = await one("insert into clients(name,is_active) values('Cliente Fictício Inativo',false) returning id");
+await db.query("insert into radar_team_private.confirmed_client_units values($1,'instalacao alfa')",[A]);
+const account = '00000000-0000-4000-8000-000000000001';
+const stranger = '00000000-0000-4000-8000-000000000002';
+const identity = async (user,client='') => {
+ await db.query("select set_config('test.user',$1,false)",[user]);
+ await db.query("select set_config('test.claims',$1,false)",[JSON.stringify(client ? {client_id:client}: {})]);
+};
+const rpc = async (name,params=[]) => one(`select public.${name}(${params.map((_,i)=>'$'+(i+1)).join(',')})`,params);
+await db.exec('set role anon');
+await assert.rejects(rpc('ramon_oauth_lookup_clients',['alfa']), 'anonymous MCP access refused');
+await db.exec('reset role; set role authenticated');
+await identity(account);
+assert.equal((await rpc('ramon_oauth_bind',[other])).error,'verified_admin_required','non-admin PIN cannot authorize');
+assert.equal((await rpc('ramon_oauth_bind',[admin])).ok,true,'verified admin can bind own account');
+await assert.rejects(rpc('ramon_oauth_lookup_clients',['alfa']),'copied account session cannot call MCP');
+await identity(account,'client-demo');
+assert.equal((await rpc('ramon_oauth_bind',[admin])).ok,false,'OAuth client cannot enroll itself');
+const lookup = await rpc('ramon_oauth_lookup_clients',['alfa']);
+assert.equal(lookup.length,1); assert.equal(lookup[0].client_id,A); assert.deepEqual(lookup[0].units,['instalacao alfa']);
+assert.equal((await rpc('ramon_oauth_lookup_clients',['inativo'])).length,0,'inactive clients omitted');
+const base = {client_id:A,client_name:'Cliente Fictício Alfa',unit:'Instalação Alfa',alert_type:'vistoria',event_kind:'vistoria_agendada',process_ref:'PROC-DEMO',summary:'Vistoria fictícia.',original_date:new Date().toISOString().slice(0,10),status:'Agendada',next_step:'Conferir documentos',source_ref:'evento-ficticio'};
+const up = (payload) => rpc('ramon_oauth_upsert_alert',[JSON.stringify(payload)]);
+assert.equal((await up({...base,client_id:OFF,client_name:'Cliente Fictício Inativo'})).error,'client_inactive');
+assert.equal((await up({...base,client_name:'Outro nome'})).error,'client_mismatch');
+const first = await up(base); const again = await up(base);
+assert.equal(first.ok,true); assert.equal(first.created,true); assert.equal(again.created,false); assert.equal(again.id,first.id,'resend does not duplicate');
+const distinct = await up({...base,event_kind:'vistoria_realizada'}); assert.notEqual(distinct.id,first.id,'distinct event preserved');
+const history = await up({...base,event_kind:'vistoria_remarcada',original_date:'2020-01-01'}); assert.equal(history.historical,true);
+assert.equal((await up({...base,unit:'Instalação não confirmada'})).review_state,'in_review');
+await identity(stranger,'client-demo');
+await assert.rejects(rpc('ramon_oauth_lookup_clients',['alfa']),'another account cannot read');
+await assert.rejects(up(base),'another account cannot publish');
+await assert.rejects(db.query('select * from radar_team_private.client_alerts'),'private rows not exposed');
+await assert.rejects(rpc('ramon_upsert_alert',[JSON.stringify(base)]),'legacy privileged RPC not exposed');
+const read = await rpc('radar_team_client_alerts_read',[other]); assert.equal(read.alerts.length,0,'unauthorized panel profile cannot see other client');
+await identity(account);
+assert.equal((await rpc('ramon_oauth_revoke')).ok,true);
+await identity(account,'client-demo');
+await assert.rejects(up(base),'revocation immediately blocks OAuth writes');
+await assert.rejects(rpc('ramon_oauth_lookup_clients',['alfa']),'revocation immediately blocks OAuth reads');
+await db.exec('reset role');
+assert.ok(await one('select count(*)::int from radar_team_private.ramon_oauth_events') >= 6,'authorization and publication audited');
+assert.equal(await one('select notify from radar_team_private.client_alerts where id=$1',[history.id]),false,'historical event does not notify');
+await db.close();
+console.log('OK: OAuth privado, isolamento de conta, PIN admin, reenvio, histórico e revogação verificados com dados fictícios.');

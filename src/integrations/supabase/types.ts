@@ -3587,6 +3587,11 @@ export type Database = {
       radar_team_pin_status: { Args: { p_token: string }; Returns: Json }
       radar_team_session: { Args: { p_token: string }; Returns: Json }
       ramon_lookup_clients: { Args: { p_query: string }; Returns: Json }
+      ramon_oauth_bind: { Args: { p_token: string }; Returns: Json }
+      ramon_oauth_lookup_clients: { Args: { p_query: string }; Returns: Json }
+      ramon_oauth_revoke: { Args: never; Returns: Json }
+      ramon_oauth_status: { Args: never; Returns: Json }
+      ramon_oauth_upsert_alert: { Args: { p: Json }; Returns: Json }
       ramon_upsert_alert: { Args: { p: Json }; Returns: Json }
       recalculate_pending_ciencia: {
         Args: { p_client_id: string }

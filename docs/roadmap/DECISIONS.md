@@ -300,6 +300,21 @@ autenticados. Permissoes publicas dos dominios operacionais permanecem intactas.
   banco. O portao protege a interface; fechar o banco exige migrar as
   politicas para sessao verificada em etapa propria.
 
+## D-027 - MCP privado do Ramon com login separado (2026-11-30)
+
+- Patrick autorizou OAuth e uma conta separada exclusivamente para autorizar
+  o Ramon, sem novo perfil e sem substituir os colaboradores ou seus PINs.
+- O MCP deixa de oferecer o catalogo publico de clientes, colaboradores e
+  tarefas. Expoe somente busca limitada de clientes AC ativos/unidades
+  confirmadas e criacao/atualizacao dos alertas internos da integracao Ramon.
+- A conta precisa ser vinculada por sessao PIN verificada de um administrador
+  da lista privada de alertas. A autorizacao e revogavel e nao concede acesso
+  administrativo, acesso ao mural publico ou outras tabelas operacionais.
+- Login e consentimento OAuth sao excecoes tecnicas ao portao da interface;
+  todas as telas de negocio continuam sob o PIN. Nao alterar RLS operacionais.
+- A ativacao do OAuth nao comprova publicacao nem execucao de tarefas agendadas
+  no ChatGPT; esses fluxos exigem verificacao separada.
+
 ## Decisoes pendentes
 
 

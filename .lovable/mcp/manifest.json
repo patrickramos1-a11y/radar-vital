@@ -3,19 +3,24 @@
   "sdk_version": "3.6.0",
   "path": "/functions/v1/mcp",
   "auth": {
-    "type": "none"
+    "type": "oauth",
+    "issuer": "https://ixiffabjunvpoizdhwtk.supabase.co/auth/v1",
+    "require_oauth_client_claim": true,
+    "accepted_audiences": [
+      "authenticated"
+    ]
   },
   "mcp": {
     "server": {
       "name": "painel-de-clientes-sisramos",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "title": "PAINEL DE CLIENTES - SISRAMOS"
     },
     "tools": [
       {
-        "name": "list_clients",
-        "title": "Listar clientes",
-        "description": "Lista os clientes do Radar (nome, tipo AC/AV, municípios, status).",
+        "name": "ramon_lookup_clients",
+        "title": "Conferir cliente e unidade",
+        "description": "Busca até dez clientes AC ativos e suas unidades explicitamente confirmadas, com autorização privada do Ramon.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -24,43 +29,28 @@
         "inputSchema": {
           "type": "object",
           "properties": {
-            "only_active": {
-              "type": "boolean",
-              "description": "Se verdadeiro, retorna apenas clientes ativos."
-            },
-            "search": {
+            "query": {
               "type": "string",
-              "description": "Filtro por parte do nome."
+              "minLength": 2,
+              "maxLength": 140,
+              "description": "Parte do nome do cliente; apenas unidades já confirmadas são retornadas."
             }
           },
+          "required": [
+            "query"
+          ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
         "outputSchema": null
       },
       {
-        "name": "list_collaborators",
-        "title": "Listar colaboradores",
-        "description": "Lista os colaboradores ativos do Radar (nome, função).",
+        "name": "ramon_upsert_alert",
+        "title": "Registrar alerta interno do Ramon",
+        "description": "Cria ou atualiza apenas um evento do Ramon, sem duplicar; cliente ou unidade não confirmados ficam em revisão e eventos antigos ficam como histórico.",
         "annotations": {
-          "readOnlyHint": true,
-          "idempotentHint": true,
-          "openWorldHint": false
-        },
-        "inputSchema": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "type": "object",
-          "properties": {},
-          "additionalProperties": false
-        },
-        "outputSchema": null
-      },
-      {
-        "name": "list_tasks",
-        "title": "Listar tarefas",
-        "description": "Lista tarefas do Radar, com filtros opcionais por cliente, responsável e situação.",
-        "annotations": {
-          "readOnlyHint": true,
+          "readOnlyHint": false,
+          "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
         },
@@ -68,25 +58,126 @@
           "type": "object",
           "properties": {
             "client_id": {
-              "type": "string",
-              "format": "uuid",
-              "description": "ID do cliente."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "UUID confirmado pela busca; omita se ainda não confirmado."
             },
-            "assignee": {
+            "client_name": {
               "type": "string",
-              "description": "Nome do responsável (ex.: Patrick)."
+              "minLength": 1,
+              "maxLength": 140,
+              "description": "Nome exato do cliente."
             },
-            "include_completed": {
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140,
+              "description": "Filial ou instalação, nunca município; não confirmada fica em revisão."
+            },
+            "alert_type": {
+              "type": "string",
+              "enum": [
+                "notificacao",
+                "vistoria",
+                "protocolo",
+                "emissao"
+              ],
+              "description": "Tipo comprovado do evento."
+            },
+            "event_kind": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "description": "Evento estável: vistoria_agendada, vistoria_remarcada, vistoria_realizada, protocolo_realizado ou licenca_emitida."
+            },
+            "process_ref": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "Referência estável do processo, sem dados pessoais."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "Resumo sanitizado, sem e-mail completo, anexos, dados pessoais ou links privados."
+            },
+            "original_date": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Data original do evento, AAAA-MM-DD; preserve nos reenvios do mesmo evento."
+            },
+            "status": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 70,
+              "description": "Situação comprovada; protocolo não significa licença emitida."
+            },
+            "proven_deadline": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Prazo somente quando comprovado."
+            },
+            "deadline_evidence": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Evidência do prazo; obrigatória quando proven_deadline for informado."
+            },
+            "next_step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Próximo passo, sem inventar prazo ou responsável."
+            },
+            "source_ref": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Referência interna opaca para auditoria, sem link privado do Gmail."
+            },
+            "historical": {
               "type": "boolean",
-              "description": "Incluir tarefas concluídas (padrão: não)."
-            },
-            "limit": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "description": "Máximo de tarefas (padrão 100)."
+              "description": "true para histórico, sem nova notificação e sem sobrescrever eventos recentes."
             }
           },
+          "required": [
+            "client_name",
+            "unit",
+            "alert_type",
+            "event_kind",
+            "process_ref",
+            "summary",
+            "original_date",
+            "status",
+            "next_step"
+          ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
