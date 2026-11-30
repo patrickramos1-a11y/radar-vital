@@ -81,7 +81,7 @@ var upsert_client_alert_default = defineTool2({
     client_id: z2.string().uuid().nullable().optional().describe("UUID confirmado pela busca; omita se ainda n\xE3o confirmado."),
     client_name: z2.string().trim().min(1).max(140).describe("Nome exato do cliente."),
     unit: z2.string().trim().min(1).max(140).describe("Filial ou instala\xE7\xE3o, nunca munic\xEDpio; n\xE3o confirmada fica em revis\xE3o."),
-    alert_type: z2.enum(["notificacao", "vistoria", "protocolo", "emissao"]).describe("Tipo comprovado do evento."),
+    alert_type: z2.enum(["notificacao", "vistoria", "protocolo", "emissao", "auto_infracao"]).describe("Tipo comprovado do evento."),
     event_kind: z2.string().trim().min(1).max(60).describe("Evento est\xE1vel: vistoria_agendada, vistoria_remarcada, vistoria_realizada, protocolo_realizado ou licenca_emitida."),
     process_ref: z2.string().trim().min(1).max(120).describe("Refer\xEAncia est\xE1vel do processo, sem dados pessoais."),
     summary: z2.string().trim().min(1).max(1200).describe("Resumo sanitizado, sem e-mail completo, anexos, dados pessoais ou links privados."),
