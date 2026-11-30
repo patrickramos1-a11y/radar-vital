@@ -148,6 +148,13 @@
       "when": 1796071273354,
       "tag": "0020_radar_team_global_pin_gate",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796072427336,
+      "tag": "0021_ramon_client_alerts",
+      "breakpoints": true
     }
   ]
 }

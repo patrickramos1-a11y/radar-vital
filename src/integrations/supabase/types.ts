@@ -3567,6 +3567,14 @@ export type Database = {
         }
       }
       radar_team_alerts_read: { Args: { p_token: string }; Returns: Json }
+      radar_team_client_alert_review: {
+        Args: { p_action: string; p_id: string; p_token: string }
+        Returns: Json
+      }
+      radar_team_client_alerts_read: {
+        Args: { p_token: string }
+        Returns: Json
+      }
       radar_team_pin_enter: {
         Args: { p_code?: string; p_collaborator: string; p_pin: string }
         Returns: Json
@@ -3578,6 +3586,8 @@ export type Database = {
       }
       radar_team_pin_status: { Args: { p_token: string }; Returns: Json }
       radar_team_session: { Args: { p_token: string }; Returns: Json }
+      ramon_lookup_clients: { Args: { p_query: string }; Returns: Json }
+      ramon_upsert_alert: { Args: { p: Json }; Returns: Json }
       recalculate_pending_ciencia: {
         Args: { p_client_id: string }
         Returns: undefined

@@ -74,3 +74,4 @@ O roadmap usa desenvolvimento faseado e uma unica publicacao final:
 7. validar a sincronizacao com o Lovable;
 8. publicar uma unica atualizacao;
 9. executar smoke tests na versao publicada.
+- Ramon (ChatGPT) publishes client alerts only via the `ramon-alerts` edge function (Bearer = `RAMON_API_TOKEN` secret, revocable) calling the service_role-only RPCs `ramon_lookup_clients`/`ramon_upsert_alert`; the panel reads them through `radar_team_client_alerts_read` (admin: all + review queue; others: assigned clients). Why: no PIN, no broad DB access, no exposure to the public board. Test: `supabase/tests/ramon_alerts/test.mjs` (PGlite, fictitious data).

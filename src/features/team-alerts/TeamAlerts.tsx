@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,31 +7,66 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatPublicNoticeDate } from "@/features/public-notices/notices";
 
 type Alert = {
-  external_key: string; client_name: string; category: string; title: string; summary: string;
-  next_step: string; state: string; date_on: string | null; date_kind: string | null;
+  id: string; client_name: string; unit: string; alert_type: string; event_kind: string; summary: string;
+  original_date: string; status: string; proven_deadline: string | null; deadline_evidence: string | null;
+  next_step: string; review_state: "published" | "in_review"; review_reason: string | null;
+  is_historical: boolean; notify: boolean;
 };
-type Feed = { name: string; alerts: Alert[] };
+type Feed = { isAdmin: boolean; alerts: Alert[] };
 
-// Uses the same PIN session as the rest of the Radar.
+const TYPE_LABEL: Record<string, string> = { notificacao: "Notificação", vistoria: "Vistoria", protocolo: "Protocolo", emissao: "Emissão" };
+const REASON_LABEL: Record<string, string> = { client_not_confirmed: "Cliente não confirmado", unit_not_confirmed: "Unidade não confirmada" };
+
+// Uses the same PIN session as the rest of the Radar. Visibility is decided in the database.
 export function TeamAlerts() {
   const { sessionToken } = useAuth();
+  const qc = useQueryClient();
   const [client, setClient] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
   const query = useQuery({
-    queryKey: ["team-alerts", sessionToken],
+    queryKey: ["team-client-alerts", sessionToken],
     enabled: !!sessionToken,
     queryFn: async (): Promise<Feed> => {
-      const { data, error } = await supabase.rpc("radar_team_alerts_read", { p_token: sessionToken! });
+      const { data, error } = await supabase.rpc("radar_team_client_alerts_read", { p_token: sessionToken! });
       if (error) throw error;
-      const feed = data as { ok?: boolean; name?: string; alerts?: Alert[] } | null;
+      const feed = data as { ok?: boolean; is_admin?: boolean; alerts?: Alert[] } | null;
       if (!feed?.ok) throw new Error("session");
-      return { name: feed.name ?? "", alerts: feed.alerts ?? [] };
+      return { isAdmin: !!feed.is_admin, alerts: feed.alerts ?? [] };
     },
+  });
+  const review = useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: "publish" | "discard" }) => {
+      const { data, error } = await supabase.rpc("radar_team_client_alert_review", { p_token: sessionToken!, p_id: id, p_action: action });
+      if (error) throw error;
+      if (!(data as { ok?: boolean })?.ok) throw new Error("review");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["team-client-alerts"] }),
   });
   const feed = query.data;
 
   if (feed) {
-    const clients = Array.from(new Set(feed.alerts.map((item) => item.client_name))).sort((a,b) => a.localeCompare(b,"pt-BR"));
-    const matches = feed.alerts.filter((a) => !client || a.client_name === client);
+    const clients = Array.from(new Set(feed.alerts.map((a) => a.client_name))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    const byClient = feed.alerts.filter((a) => !client || a.client_name === client);
+    const pending = byClient.filter((a) => a.review_state === "in_review");
+    const current = byClient.filter((a) => a.review_state === "published" && !a.is_historical);
+    const history = byClient.filter((a) => a.review_state === "published" && a.is_historical);
+    const card = (a: Alert) => <li key={a.id} className="rounded-xl border bg-card p-5 text-card-foreground">
+      <p className="text-sm font-medium text-muted-foreground">{a.client_name} · {a.unit} · {TYPE_LABEL[a.alert_type] ?? a.alert_type}</p>
+      <h3 className="my-1 break-words font-semibold">{a.event_kind.replace(/_/g, " ")}</h3>
+      <div className="flex flex-wrap gap-2">
+        <Badge variant="secondary">{a.status}</Badge>
+        {a.notify && !a.is_historical && <Badge>Novo</Badge>}
+        {a.review_state === "in_review" && <Badge variant="outline">{REASON_LABEL[a.review_reason ?? ""] ?? "Em revisão"}</Badge>}
+      </div>
+      <p className="mt-2 text-sm">Data original: <time dateTime={a.original_date}>{formatPublicNoticeDate(a.original_date)}</time></p>
+      {a.proven_deadline && <p className="text-sm">Prazo comprovado: <time dateTime={a.proven_deadline}>{formatPublicNoticeDate(a.proven_deadline)}</time>{a.deadline_evidence ? ` (${a.deadline_evidence})` : ""}</p>}
+      <p className="mt-2 whitespace-pre-wrap break-words text-sm">{a.summary}</p>
+      <p className="mt-2 whitespace-pre-wrap break-words text-sm"><strong>Próximo passo:</strong> {a.next_step}</p>
+      {feed.isAdmin && a.review_state === "in_review" && <div className="mt-3 flex gap-2">
+        {a.review_reason === "unit_not_confirmed" && <Button size="sm" disabled={review.isPending} onClick={() => review.mutate({ id: a.id, action: "publish" })}>Publicar</Button>}
+        <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => review.mutate({ id: a.id, action: "discard" })}>Descartar</Button>
+      </div>}
+    </li>;
     return <section className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label className="grid gap-1 text-sm font-medium" htmlFor="team-alert-client">Cliente
@@ -41,17 +76,18 @@ export function TeamAlerts() {
           </select>
         </label>
       </div>
-      {matches.length === 0 && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Nenhum alerta interno nesta visão.</p>}
-      <ul className="grid gap-3">
-        {matches.map((a) => <li key={a.external_key} className="rounded-xl border bg-card p-5 text-card-foreground">
-          <p className="text-sm font-medium text-muted-foreground">{a.client_name} · {a.category}</p>
-          <h3 className="my-1 break-words font-semibold">{a.title}</h3>
-          <Badge variant="secondary">{a.state}</Badge>
-          {a.date_on && <p className="mt-2 text-sm">{a.date_kind ? a.date_kind + ": " : "Data: "}<time dateTime={a.date_on}>{formatPublicNoticeDate(a.date_on)}</time></p>}
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm">{a.summary}</p>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm"><strong>Próximo passo:</strong> {a.next_step}</p>
-        </li>)}
-      </ul>
+      {feed.isAdmin && pending.length > 0 && <div className="grid gap-2">
+        <h2 className="font-semibold">Em revisão ({pending.length})</h2>
+        <ul className="grid gap-3">{pending.map(card)}</ul>
+      </div>}
+      {current.length === 0 && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Nenhum alerta interno nesta visão.</p>}
+      <ul className="grid gap-3">{current.map(card)}</ul>
+      {history.length > 0 && <div className="grid gap-2">
+        <Button type="button" variant="ghost" className="justify-self-start" onClick={() => setShowHistory((v) => !v)}>
+          {showHistory ? "Ocultar histórico" : `Ver histórico (${history.length})`}
+        </Button>
+        {showHistory && <ul className="grid gap-3 opacity-80">{history.map(card)}</ul>}
+      </div>}
     </section>;
   }
   if (query.isLoading) return <p role="status">Carregando alertas…</p>;
