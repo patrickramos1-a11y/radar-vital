@@ -1,0 +1,152 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Radar Vital - Alertas de clientes (Ramon)",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://ixiffabjunvpoizdhwtk.supabase.co/functions/v1/ramon-alerts"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Alert": {
+        "type": "object",
+        "required": [
+          "client_name",
+          "unit",
+          "alert_type",
+          "event_kind",
+          "process_ref",
+          "summary",
+          "original_date",
+          "status",
+          "next_step"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID retornado por buscarClientes. Sem ele o alerta fica em revisão."
+          },
+          "client_name": {
+            "type": "string",
+            "description": "Nome exato do cliente, igual ao retornado pela busca."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unidade/município, igual a um item de units da busca."
+          },
+          "alert_type": {
+            "type": "string",
+            "enum": [
+              "notificacao",
+              "vistoria",
+              "protocolo",
+              "emissao"
+            ]
+          },
+          "event_kind": {
+            "type": "string",
+            "description": "Evento específico, ex.: vistoria_agendada, vistoria_remarcada, vistoria_realizada, protocolo_realizado, licenca_emitida."
+          },
+          "process_ref": {
+            "type": "string",
+            "description": "Número/identificador do processo."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Resumo sem links, e-mails ou dados pessoais."
+          },
+          "original_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Data do evento no documento original."
+          },
+          "status": {
+            "type": "string"
+          },
+          "proven_deadline": {
+            "type": "string",
+            "format": "date",
+            "description": "Só quando o prazo estiver comprovado."
+          },
+          "deadline_evidence": {
+            "type": "string",
+            "description": "Obrigatório junto com proven_deadline (ex.: 'Ofício nº 12, item 3')."
+          },
+          "next_step": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string",
+            "description": "Referência interna da origem para auditoria (não aparece no painel). Não use link do Gmail."
+          },
+          "historical": {
+            "type": "boolean",
+            "description": "true para registros antigos: entram como histórico, sem notificação."
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/clients": {
+      "get": {
+        "operationId": "buscarClientes",
+        "summary": "Procura clientes ativos pelo nome",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Até 10 clientes ativos"
+          }
+        }
+      }
+    },
+    "/alerts": {
+      "post": {
+        "operationId": "publicarAlerta",
+        "summary": "Cria ou atualiza um alerta interno (sem duplicar)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Alert"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado"
+          },
+          "422": {
+            "description": "Recusado"
+          }
+        }
+      }
+    }
+  }
+}

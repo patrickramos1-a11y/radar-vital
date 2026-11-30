@@ -1,10 +1,11 @@
 // Private integration for Ramon (ChatGPT). Bearer token = RAMON_API_TOKEN secret (revoke by changing it).
 // Only two narrow database actions are reachable: active-client lookup and upsert of Ramon's own alerts.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 const BASE = `https://${Deno.env.get("SUPABASE_URL")?.replace(/^https?:\/\//, "").replace(/\/$/, "")}/functions/v1/ramon-alerts`;
 
@@ -67,6 +68,7 @@ const openapi = () => ({
 });
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const path = new URL(req.url).pathname.replace(/^.*\/ramon-alerts/, "") || "/";
   if (req.method === "GET" && path === "/openapi.json") return json(openapi());
 
@@ -74,7 +76,10 @@ Deno.serve(async (req) => {
   const given = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (expected.length < 32 || !given || !sameToken(given, expected)) return json({ error: "unauthorized" }, 401);
 
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return json({ error: "configuration_missing" }, 503);
+  const db = createClient(url, key, { auth: { persistSession: false } });
   try {
     if (req.method === "GET" && path === "/clients") {
       const q = new URL(req.url).searchParams.get("q") ?? "";
@@ -92,7 +97,7 @@ Deno.serve(async (req) => {
     }
     return json({ error: "not_found" }, 404);
   } catch (e) {
-    console.error("ramon-alerts failed", e);
+    console.error("ramon-alerts failed", e instanceof Error ? e.name : "RPC error");
     return json({ error: "internal_error" }, 500);
   }
 });

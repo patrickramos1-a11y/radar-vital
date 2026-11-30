@@ -10,3 +10,9 @@
 - [x] Publicar a versão atual (autorizada em 27/10/2026) e validar Capacidades nos domínios de produção.
 - [ ] Validar uso oficial autenticado antes de habilitar auth_enforced (depende de contas vinculadas e interface de login).
 - [ ] Prioridades e Manual digital: pré-verificação OK; arquivos 1 e 2 aplicados; arquivo 3 (entities) bloqueado por permissão/tamanho; arquivo 4 e VERIFY aguardam decisão do usuário.
+# Ramon — alertas privados
+- [x] Criar acesso próprio, restrito, sem PIN e testes fictícios.
+- [x] Tratar unidade como filial/instalação explícita, com confirmação administrativa e auditoria.
+- [x] Validar API e tela com dados fictícios e entregar instruções sem credenciais.
+- [ ] Confirmar modalidade do Ramon no ChatGPT e testar a conexão lá (depende de resposta/configuração do usuário).
+- [ ] Republicar a tela no domínio publicado (depende de publicação autorizada).

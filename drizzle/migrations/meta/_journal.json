@@ -155,6 +155,20 @@
       "when": 1796072427336,
       "tag": "0021_ramon_client_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796074273064,
+      "tag": "0022_ramon_alert_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796074430134,
+      "tag": "0023_ramon_private_authorization",
+      "breakpoints": true
     }
   ]
 }

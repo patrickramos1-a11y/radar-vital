@@ -27,7 +27,8 @@ export function TeamAlerts() {
     queryKey: ["team-client-alerts", sessionToken],
     enabled: !!sessionToken,
     queryFn: async (): Promise<Feed> => {
-      const { data, error } = await supabase.rpc("radar_team_client_alerts_read", { p_token: sessionToken! });
+      if (!sessionToken) throw new Error("session");
+      const { data, error } = await supabase.rpc("radar_team_client_alerts_read", { p_token: sessionToken });
       if (error) throw error;
       const feed = data as { ok?: boolean; is_admin?: boolean; alerts?: Alert[] } | null;
       if (!feed?.ok) throw new Error("session");
@@ -35,8 +36,9 @@ export function TeamAlerts() {
     },
   });
   const review = useMutation({
-    mutationFn: async ({ id, action }: { id: string; action: "publish" | "discard" }) => {
-      const { data, error } = await supabase.rpc("radar_team_client_alert_review", { p_token: sessionToken!, p_id: id, p_action: action });
+    mutationFn: async ({ id, action }: { id: string; action: "confirm_unit" | "discard" }) => {
+      if (!sessionToken) throw new Error("session");
+      const { data, error } = await supabase.rpc("radar_team_client_alert_review", { p_token: sessionToken, p_id: id, p_action: action });
       if (error) throw error;
       if (!(data as { ok?: boolean })?.ok) throw new Error("review");
     },
@@ -63,7 +65,9 @@ export function TeamAlerts() {
       <p className="mt-2 whitespace-pre-wrap break-words text-sm">{a.summary}</p>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm"><strong>Próximo passo:</strong> {a.next_step}</p>
       {feed.isAdmin && a.review_state === "in_review" && <div className="mt-3 flex gap-2">
-        {a.review_reason === "unit_not_confirmed" && <Button size="sm" disabled={review.isPending} onClick={() => review.mutate({ id: a.id, action: "publish" })}>Publicar</Button>}
+        {a.review_reason === "unit_not_confirmed" && <Button size="sm" disabled={review.isPending} onClick={() => {
+          if (window.confirm(`Confirmar que “${a.unit}” é uma filial/instalação de ${a.client_name} e publicar este alerta?`)) review.mutate({ id: a.id, action: "confirm_unit" });
+        }}>Confirmar unidade</Button>}
         <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => review.mutate({ id: a.id, action: "discard" })}>Descartar</Button>
       </div>}
     </li>;
@@ -80,6 +84,7 @@ export function TeamAlerts() {
         <h2 className="font-semibold">Em revisão ({pending.length})</h2>
         <ul className="grid gap-3">{pending.map(card)}</ul>
       </div>}
+      {review.isError && <p role="alert">Não foi possível atualizar o alerta. Tente novamente.</p>}
       {current.length === 0 && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Nenhum alerta interno nesta visão.</p>}
       <ul className="grid gap-3">{current.map(card)}</ul>
       {history.length > 0 && <div className="grid gap-2">
