@@ -1,0 +1,1 @@
+CREATE INDEX ramon_oauth_grants_collaborator_idx ON radar_team_private.ramon_oauth_grants(collaborator_id);
