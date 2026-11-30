@@ -14,13 +14,14 @@
 - [x] Criar acesso próprio, restrito, sem PIN e testes fictícios.
 - [x] Tratar unidade como filial/instalação explícita, com confirmação administrativa e auditoria.
 - [x] Validar API e tela com dados fictícios e entregar instruções sem credenciais.
-- [ ] Confirmar modalidade do Ramon no ChatGPT e testar a conexão lá (depende de resposta/configuração do usuário).
-- [ ] Republicar a tela no domínio publicado (depende de publicação autorizada).
+- [x] Confirmar modalidade: conversa/tarefa agendada; não usar GPT Actions.
+- [x] Republicar a tela no domínio publicado; entrada de autorização conferida no navegador.
 
 # Ramon — MCP privado com OAuth
-- [ ] Registrar autorização de login separado sem substituir o PIN.
-- [ ] Criar autorização revogável e RPCs restritas para OAuth; validar com dados fictícios.
-- [ ] Substituir o catálogo MCP público pelos dois comandos privados de alertas.
-- [ ] Implementar entrada, recuperação de senha, consentimento e revogação.
-- [ ] Extrair catálogo, testar, publicar e conferir endereço externo.
+- [x] Registrar autorização de login separado sem substituir o PIN; somente conta, sem perfil adicional.
+- [x] Criar autorização revogável e RPCs restritas para OAuth; validar com dados fictícios.
+- [x] Substituir o catálogo MCP público pelos dois comandos privados de alertas.
+- [x] Implementar entrada, recuperação de senha, consentimento e revogação.
+- [x] Extrair catálogo e testar: 17 testes Vitest, duas suítes PGlite e telas desktop/mobile.
+- [x] Confirmar tela de autorização publicada e recusa HTTP 401 sem OAuth no endpoint externo.
 - [ ] Autorizar a conta real e testar no ChatGPT (depende da entrada e aprovação de Patrick).

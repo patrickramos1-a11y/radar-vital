@@ -2,12 +2,25 @@
 
 Atualizado em: 2026-11-30
 
-## Ramon — MCP privado OAuth (EM ANDAMENTO)
+## Ramon — MCP privado OAuth (IMPLEMENTADO; ATIVACAO FINAL PENDENTE)
 
 - D-027: login separado autorizado, sem perfil adicional e sem substituir PIN.
 - OAuth ativado; e-mail ja habilitado; Google e Lovable habilitados nesta entrega.
-- Em implementacao: vinculo administrativo privado, comandos restritos,
-  entrada/recuperacao/consentimento, testes ficticios e verificacao de publicacao.
+- Vinculo administrativo privado revogavel e dois comandos restritos aplicados;
+  tabelas privadas e RPCs presentes; anon nao executa publicacao e authenticated
+  nao executa a RPC privilegiada legada. Nenhum alerta real criado.
+- Entrada, recuperacao, consentimento e revogacao implementados. Conta OAuth
+  persistida em cliente separado: cliente operacional continua sem sessao Auth.
+- 17 testes Vitest e duas suites PGlite passaram. Desktop/mobile e barreira PIN
+  conferidos; conta real restaurada e verificada, sem grant, com consulta recusada.
+- Consentimento testado com respostas ficticias: falhas de aprovar/cancelar
+  recuperaveis e sem erros de execucao. Fluxo real OAuth completo nao verificado.
+- Manifesto extraido: somente ramon_lookup_clients e ramon_upsert_alert, OAuth
+  e client claim obrigatorios. Chave ES256 ja ativa, nenhuma rotacao necessaria.
+- Publicacao solicitada; tela de entrada confirmada no navegador publicado;
+  endpoint externo retorna 401 com desafio OAuth sem credenciais. Conta precisa
+  vinculo por PIN admin e aprovacao de Patrick no ChatGPT. Nao prometer uso
+  automatico em tarefas agendadas sem teste nessa modalidade.
 
 ## Avisos e Lembretes públicos (2026-11-29)
 

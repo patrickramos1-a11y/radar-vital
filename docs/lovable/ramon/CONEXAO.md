@@ -1,64 +1,75 @@
-# Ramon → Alertas de clientes
+# Ramon → MCP privado do Radar Vital
 
-## Estado
-A integração privada está disponível no Lovable Cloud. A tela nova está na prévia; a versão publicada precisa ser republicada. Não foram importados e-mails ou alertas reais. Testes de gravação ocorreram apenas em banco isolado com dados fictícios; no endereço real foram confirmados: autorização válida (busca fictícia vazia), chave inválida (401) e cliente inexistente (422, sem gravação). A tela foi testada com respostas fictícias interceptadas, não com uma entrada real por PIN.
+## Estado confirmado em 30/11/2026
+- OAuth gerenciado ativado, com cadastro dinâmico de clientes. E-mail/senha já estava habilitado; Google e Lovable foram habilitados nesta entrega. A chave assimétrica ES256 já estava ativa.
+- Catálogo privado extraído: `ramon_lookup_clients` e `ramon_upsert_alert`. Nenhuma ferramenta de colaboradores, tarefas, mural público ou administração é oferecida nesta revisão.
+- Endpoint externo recusou chamada sem autenticação com HTTP 401 e desafio OAuth. Isso não comprova o catálogo autenticado nem a conexão real pelo ChatGPT.
+- Publicação solicitada e tela de entrada confirmada no navegador no domínio publicado. Ainda falta autorizar a conta e executar a conexão OAuth real no ChatGPT; a tela publicada e o HTTP 401 não comprovam esse fluxo completo.
+- Os testes fictícios passaram; nenhum e-mail ou alerta real foi importado. A conta real foi verificada sem autorização de integração, e a consulta foi recusada como esperado.
 
-## Conectar no ChatGPT
-Se Ramon for um GPT personalizado que ainda permite editar Ações:
-1. Abra o GPT → Editar → Configurar → Ações → Criar ação.
-2. Importe `https://id-preview--ff634e1a-388b-4ec0-8a30-e4b3f23c2e3e.lovable.app/ramon-openapi.json`. Após republicar, use `https://radar-vital.lovable.app/ramon-openapi.json`.
-3. Autenticação: **Chave de API → Bearer**. Cole somente no campo protegido a chave que você gerou/copiou no formulário seguro. Não cole na conversa, no schema ou nas instruções.
-4. Mantenha o GPT privado. Se o workspace restringir domínios de ações, o administrador precisa permitir o domínio indicado no campo `servers` do schema importado.
-5. Teste primeiro `buscarClientes`, com um nome fictício inexistente: a lista deve vir vazia. Não publique alertas reais antes da conferência.
+## Endereço de teste da tela
+Abra a prévia: https://id-preview--ff634e1a-388b-4ec0-8a30-e4b3f23c2e3e.lovable.app/integracoes/ramon
 
-A integração é uma API OpenAPI para Ações, não é o MCP público anterior. Não use aquele MCP para publicar alertas.
+Após confirmar a publicação, a mesma tela fica em https://radar-vital.lovable.app/integracoes/ramon
 
-**Limitação importante:** um GPT usa Apps OU Ações, não ambos ao mesmo tempo, conforme a documentação da OpenAI. Se a leitura do Gmail do Ramon depende de Apps ou de uma tarefa agendada, não há garantia de que esta Ação possa ser usada na mesma rotina. É necessário confirmar a modalidade do Ramon antes de prometer publicação automática três vezes ao dia. A OpenAI também anunciou migração dos GPTs para plugins; siga os avisos da sua conta. Nenhuma configuração no ChatGPT foi feita por este projeto.
+Esses endereços são telas de autorização, **não URLs de servidor MCP**. No editor Lovable, abra **Agent integrations** e use o endereço MCP mostrado para este aplicativo; não use o antigo arquivo OpenAPI nem configure GPT Actions. Não invente `/mcp` no domínio do site.
 
-## Autorizar e revogar
-A chave é exclusiva desta integração e não é o PIN de Patrick. Troque `RAMON_API_TOKEN` no formulário seguro de Secrets do Lovable Cloud para revogar a chave antiga; depois substitua a chave nas Ações do ChatGPT e redeploye `ramon-alerts` para confirmar a nova configuração. Você também pode pedir aqui para desativar a integração; isso bloqueia consultas e publicações. O servidor nunca retorna a chave.
+## Autorizar sua conta
+1. Na tela Conexão privada do Ramon, entre no Radar com seu perfil e PIN administrativo. O PIN é usado somente por você para autorizar o vínculo, nunca pelo Ramon.
+2. Entre na conta de autorização com e-mail/senha, Google ou Lovable. Se criar conta por e-mail, confirme o e-mail; criar a conta não concede permissões.
+3. Selecione **Autorizar esta conta**. O banco verifica a sessão PIN e a lista privada de administradores, sem confiar nos papéis públicos editáveis.
+4. No ChatGPT, se a sua conta/workspace permitir apps MCP personalizados, abra Configurações → Apps e a opção de criar uma conexão personalizada (pode exigir modo de desenvolvedor ou liberação do administrador). Informe o endereço MCP de Agent integrations e selecione OAuth.
+5. Na tela do Radar aberta pela conexão, confira o nome do aplicativo, a conta e o endereço de retorno; selecione **Aprovar conexão**. Não cole PIN, senha, chave ou token na conversa.
+6. Primeiro teste a consulta fictícia abaixo. Nunca execute publicação fictícia no banco real nesta etapa.
 
-## Campos
-- `client_id`: UUID retornado por `buscarClientes`; sem ele fica em revisão.
-- `client_name`: nome exato retornado pela busca.
-- `unit`: filial ou instalação específica, NÃO município. A primeira unidade não confirmada fica em revisão; Patrick confirma explicitamente na tela, e as próximas publicações dessa unidade podem ser liberadas.
-- `alert_type`: `notificacao`, `vistoria`, `protocolo` ou `emissao`.
-- `event_kind`: evento específico e estável; mantenha distintos `vistoria_agendada`, `vistoria_remarcada`, `vistoria_realizada`, `protocolo_realizado`, `licenca_emitida`.
-- `process_ref`: referência estável do processo, sem informações pessoais.
-- `summary`: resumo sanitizado, até 1.200 caracteres.
-- `original_date`: data original do evento, AAAA-MM-DD. Registros anteriores ao dia de envio são tratados conservadoramente como histórico.
-- `status`: situação comprovada, até 70 caracteres.
-- `proven_deadline` + `deadline_evidence`: opcionais; envie juntos apenas quando o prazo estiver comprovado. Não deduza prazos.
-- `next_step`: próximo passo, até 500 caracteres.
-- `source_ref`: identificador interno opaco da origem, até 200 caracteres, guardado na auditoria e excluído da resposta do painel. Sem links privados ou conteúdo de e-mail.
-- `historical`: `true` para registros antigos; não gera notificação.
+A conta do ChatGPT precisa oferecer criação de apps MCP e chamadas de escrita. Ter um app conectado não comprova que tarefas agendadas possam usá-lo: confirme essa capacidade na sua conta e execute um teste nessa modalidade antes de depender de publicação automática três vezes por dia.
 
-Nunca envie e-mail completo, anexos, nomes de pessoas, telefones, documentos pessoais ou links do Gmail. O servidor recusa padrões comuns de links, e-mails e documentos/telefones; esse filtro não identifica toda informação pessoal em texto livre. O Ramon deve sanitizar os textos antes de enviar.
+## Revogar
+Na tela Conexão privada do Ramon, entre na conta de autorização e selecione **Revogar autorização → Confirmar revogação**. As RPCs passam a recusar imediatamente consultas e gravações dessa conta, inclusive com tokens ainda válidos. Remova também a conexão nos Apps do ChatGPT. Sair da conta não equivale a revogar.
 
-## Exemplo fictício
-Consulta: `buscarClientes(q="Cliente Fictício Alfa")`.
-Se não houver cliente real confirmado, não invente UUID: envie sem `client_id` e mantenha em revisão.
+## Consulta fictícia
+Ferramenta: `ramon_lookup_clients`
 
 ```json
+{"query":"Cliente Fictício Inexistente"}
+```
+Esperado: lista vazia; nenhuma gravação. Uma conta sem vínculo privado ativo deve receber recusa, não acesso público.
+
+## Campos da publicação
+Ferramenta: `ramon_upsert_alert`
+- `client_id`: UUID retornado pela busca; ausente/nulo mantém em revisão.
+- `client_name`: nome exato confirmado.
+- `unit`: filial ou instalação específica, nunca município. Unidade desconhecida permanece em revisão até confirmação administrativa.
+- `alert_type`: `notificacao`, `vistoria`, `protocolo` ou `emissao`.
+- `event_kind`: evento estável, distinguindo vistoria agendada, remarcada e realizada; protocolo não é licença emitida.
+- `process_ref`: referência estável e sanitizada do processo.
+- `summary`: até 1.200 caracteres, sem dados pessoais, conteúdo completo de e-mail, anexos ou links privados.
+- `original_date`: data original AAAA-MM-DD; preserve nos reenvios do mesmo evento.
+- `status`: situação comprovada, até 70 caracteres.
+- `proven_deadline` e `deadline_evidence`: opcionais; prazo somente com comprovação.
+- `next_step`: até 500 caracteres; não inventar prazos nem responsáveis.
+- `source_ref`: referência interna opaca de auditoria, até 200 caracteres, não mostrada no painel; sem link do Gmail.
+- `historical`: true para histórico, sem nova notificação.
+
+Exemplo fictício para banco isolado, **não executar no banco real**:
+```json
 {
-  "client_name": "Cliente Fictício Alfa",
-  "unit": "Instalação Fictícia Norte",
-  "alert_type": "vistoria",
-  "event_kind": "vistoria_agendada",
-  "process_ref": "PROC-DEMO-001",
-  "summary": "Vistoria fictícia agendada para conferência técnica da instalação.",
-  "original_date": "2026-11-30",
-  "status": "Agendada",
-  "next_step": "Confirmar a preparação dos documentos técnicos.",
-  "source_ref": "origem-demo-evento-001",
-  "historical": true
+  "client_name":"Cliente Fictício Alfa",
+  "unit":"Instalação Fictícia Norte",
+  "alert_type":"vistoria",
+  "event_kind":"vistoria_agendada",
+  "process_ref":"PROC-DEMO-001",
+  "summary":"Vistoria fictícia agendada para conferência técnica.",
+  "original_date":"2026-11-30",
+  "status":"Agendada",
+  "next_step":"Conferir documentos técnicos.",
+  "source_ref":"origem-ficticia-evento-001",
+  "historical":true
 }
 ```
-Resultado esperado: `ok=true`, `review_state=in_review`, sem publicação no painel comum. Não execute este exemplo no banco real nesta etapa.
+Esperado: revisão, sem publicação comum nem notificação. A chave deriva de cliente, processo, tipo, evento e data original; reenvio atualiza o mesmo evento, eventos distintos permanecem separados. Histórico não substitui eventos mais recentes.
 
-A chave de evento é derivada de cliente, processo, tipo, evento e data original. Reenvie exatamente esses campos para atualizar o mesmo evento. Respostas no mesmo fio não devem trocar a data original; um evento distinto precisa de `event_kind` distinto. Histórico não substitui o evento mais recente nem gera nova notificação.
+## Limites e testes
+O MCP utiliza credenciais OAuth delegadas e chamadas restritas; não usa o segredo da API legada. Essa API permanece independente, com sua chave revogável, mas não é o caminho solicitado para o ChatGPT.
 
-## Testes
-`bun supabase/tests/ramon_alerts/test.mjs` valida cliente incorreto/inativo, unidade não confirmada, reenvio sem duplicação, eventos distintos, histórico, acesso entre clientes, revogação e auditoria. `bun run test -- src/features/team-alerts/api.test.ts --maxWorkers=2` valida a fronteira HTTP legada.
-
-As permissões iniciais dos novos alertas são copiadas para uma lista privada; alterações nos vínculos públicos antigos não concedem automaticamente acesso a esses alertas. Mudanças futuras dessa lista devem ser realizadas por um operador autorizado, não pela integração Ramon. O restante do Radar conserva as permissões anteriores.
+Testes: `bun supabase/tests/ramon_alerts/test.mjs` e `bun supabase/tests/ramon_alerts/oauth.test.mjs`; testes Vitest de retorno OAuth, PIN e alertas. Cenários: cliente errado/inativo, unidade não confirmada, duplicação, histórico, isolamento entre contas, bloqueio de sessão copiada sem client claim, revogação e auditoria. Telas desktop/mobile e falhas de consentimento também verificadas com respostas fictícias. Não foi validada aprovação OAuth real nem execução em tarefa agendada.
