@@ -70,7 +70,7 @@ export default async function handler(req: Req, res: Res) {
     const payload = req.body as { collaborator?: unknown; pin?: unknown; code?: unknown } | undefined;
     const { collaborator, pin, code } = payload ?? {};
     if (typeof collaborator !== "string" || !uuidPattern.test(collaborator) ||
-        typeof pin !== "string" || !/^[0-9]{6,8}$/.test(pin) ||
+        typeof pin !== "string" || !/^[0-9]{4,8}$/.test(pin) ||
         (code !== undefined && (typeof code !== "string" || !/^[0-9a-f]{48}$/.test(code)))) {
       return res.status(400).json({ error: "Confira os dados para entrar." });
     }

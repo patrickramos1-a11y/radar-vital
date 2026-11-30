@@ -6,6 +6,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ClientProvider } from "@/contexts/ClientContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { PinGate } from "@/features/pin-access/PinGate";
 const Index = lazy(() => import("./pages/Index"));
 const Config = lazy(() => import("./pages/Config"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -46,6 +47,7 @@ const App = () => {
     <TooltipProvider>
       <BrowserRouter>
         <AuthProvider>
+          <PinGate>
           <ClientProvider>
               <Toaster />
               <Sonner />
@@ -77,6 +79,7 @@ const App = () => {
                 </Routes>
               </Suspense>
           </ClientProvider>
+          </PinGate>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

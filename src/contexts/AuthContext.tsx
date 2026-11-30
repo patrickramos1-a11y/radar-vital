@@ -11,14 +11,20 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Collaborator } from "@/types/collaborator";
 
 const STORAGE_KEY = "painel_ac_user";
+const TOKEN_KEY = "radar_pin_session";
+
+export type PinResult = "ok" | "wrong" | "weak" | "blocked" | "error";
 
 interface AuthContextType {
   currentUser: Collaborator | null;
   collaborators: Collaborator[];
   loading: boolean;
   isAdmin: boolean;
-  selectUser: (collaborator: Collaborator) => void;
-  clearUser: () => void;
+  /** Active profiles that can sign in, Central-only ones included. */
+  loginProfiles: Collaborator[];
+  sessionToken: string | null;
+  signIn: (collaboratorId: string, pin: string) => Promise<PinResult>;
+  signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -37,8 +43,7 @@ function mapCollaborator(row: Record<string, unknown>): Collaborator {
     initials: row.initials as string,
     userId: (row.user_id as string | null) ?? null,
     isActive: Boolean(row.is_active),
-    // The current product uses the selected operational profile, not login.
-    role: isPatrickProfile(name) ? "admin" : "colaborador",
+    role: (row.role as string) === "admin" || isPatrickProfile(name) ? "admin" : "colaborador",
     isCentralOnly: Boolean(row.is_central_only),
     photoUrl: (row.photo_url as string | null) ?? null,
     createdAt: row.created_at as string,
@@ -49,7 +54,10 @@ function mapCollaborator(row: Record<string, unknown>): Collaborator {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<Collaborator | null>(null);
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
+  const [loginProfiles, setLoginProfiles] = useState<Collaborator[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sessionToken, setSessionToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [sessionId, setSessionId] = useState<string | null>(null);
 
   const fetchCollaborators = useCallback(async () => {
     try {
@@ -67,13 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const visibleCollaborators = mapped.filter(
         (collaborator) => !collaborator.isCentralOnly,
       );
-      const savedUserName = localStorage.getItem(STORAGE_KEY);
-
       setCollaborators(visibleCollaborators);
-      setCurrentUser((previous) => {
-        const preferredName = previous?.name ?? savedUserName;
-        return mapped.find((collaborator) => collaborator.name === preferredName) ?? null;
-      });
+      setLoginProfiles(mapped);
     } catch (error) {
       console.error("Error fetching collaborators:", error);
     } finally {
@@ -98,26 +101,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [fetchCollaborators]);
 
-  const selectUser = useCallback((collaborator: Collaborator) => {
-    setCurrentUser(collaborator);
-    localStorage.setItem(STORAGE_KEY, collaborator.name);
+  // The server session, not the browser, decides who is signed in.
+  useEffect(() => {
+    if (!sessionToken) { setSessionId(null); return; }
+    let cancelled = false;
+    void supabase.rpc("radar_team_session", { p_token: sessionToken }).then(({ data, error }) => {
+      if (cancelled || error) return;
+      const result = data as { ok?: boolean; collaborator_id?: string } | null;
+      if (result?.ok && result.collaborator_id) setSessionId(result.collaborator_id);
+      else { localStorage.removeItem(TOKEN_KEY); setSessionToken(null); setSessionId(null); }
+    });
+    return () => { cancelled = true; };
+  }, [sessionToken]);
+
+  const sessionChecked = !sessionToken || sessionId !== null;
+
+  useEffect(() => {
+    const user = sessionId ? loginProfiles.find((c) => c.id === sessionId) ?? null : null;
+    setCurrentUser(user);
+    if (user) localStorage.setItem(STORAGE_KEY, user.name);
+    else if (!sessionToken) localStorage.removeItem(STORAGE_KEY);
+  }, [loginProfiles, sessionId, sessionToken]);
+
+  const signIn = useCallback(async (collaboratorId: string, pin: string): Promise<PinResult> => {
+    const { data, error } = await supabase.rpc("radar_team_pin_enter", { p_collaborator: collaboratorId, p_pin: pin });
+    if (error) return "error";
+    const result = data as { ok?: boolean; token?: string; weak?: boolean; blocked?: boolean } | null;
+    if (!result?.ok || !result.token) return result?.weak ? "weak" : result?.blocked ? "blocked" : "wrong";
+    localStorage.setItem(TOKEN_KEY, result.token);
+    setSessionId(collaboratorId);
+    setSessionToken(result.token);
+    return "ok";
   }, []);
 
-  const clearUser = useCallback(() => {
-    setCurrentUser(null);
+  const signOut = useCallback(async () => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(STORAGE_KEY);
+    setSessionToken(null);
+    setSessionId(null);
+    if (token) await supabase.rpc("radar_team_pin_exit", { p_token: token });
   }, []);
 
   const value = useMemo<AuthContextType>(() => {
     return {
       currentUser,
       collaborators,
-      loading,
+      loading: loading || !sessionChecked,
       isAdmin: currentUser?.role === "admin",
-      selectUser,
-      clearUser,
+      loginProfiles,
+      sessionToken,
+      signIn,
+      signOut,
     };
-  }, [clearUser, collaborators, currentUser, loading, selectUser]);
+  }, [collaborators, currentUser, loading, loginProfiles, sessionChecked, sessionToken, signIn, signOut]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

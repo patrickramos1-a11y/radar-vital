@@ -141,6 +141,13 @@
       "when": 1796070617018,
       "tag": "0019_radar_team_self_enrollment",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796071273354,
+      "tag": "0020_radar_team_global_pin_gate",
+      "breakpoints": true
     }
   ]
 }

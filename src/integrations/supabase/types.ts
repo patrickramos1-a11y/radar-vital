@@ -3572,6 +3572,12 @@ export type Database = {
         Returns: Json
       }
       radar_team_pin_exit: { Args: { p_token: string }; Returns: undefined }
+      radar_team_pin_reset: {
+        Args: { p_collaborator: string; p_token: string }
+        Returns: Json
+      }
+      radar_team_pin_status: { Args: { p_token: string }; Returns: Json }
+      radar_team_session: { Args: { p_token: string }; Returns: Json }
       recalculate_pending_ciencia: {
         Args: { p_client_id: string }
         Returns: undefined

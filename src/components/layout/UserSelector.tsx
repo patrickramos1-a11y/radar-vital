@@ -1,4 +1,6 @@
-import { ChevronDown, LogOut, User } from "@/components/icones";
+import { useState } from "react";
+import { ChevronDown, Lock, LogOut, User } from "@/components/icones";
+import { PinManagerDialog } from "@/features/pin-access/PinManagerDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   DropdownMenu,
@@ -10,9 +12,11 @@ import {
 import { TemaMenu } from "./TemaSeletor";
 
 export function UserSelector() {
-  const { currentUser, collaborators, selectUser, clearUser } = useAuth();
+  const { currentUser, isAdmin, signOut } = useAuth();
+  const [pinsOpen, setPinsOpen] = useState(false);
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={currentUser ? `Perfil: ${currentUser.name}` : "Selecionar usuário"} className="flex h-9 items-center gap-1 rounded-md border border-transparent px-1.5 transition-colors hover:border-border/50 hover:bg-secondary/50 sm:gap-2 sm:px-2">
         {currentUser ? (
@@ -35,30 +39,26 @@ export function UserSelector() {
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-52">
-        {collaborators.map((collaborator) => (
-          <DropdownMenuItem
-            key={collaborator.id}
-            className="flex cursor-pointer items-center gap-2"
-            onClick={() => selectUser(collaborator)}
-          >
-            <div className="grid h-6 w-6 place-items-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: collaborator.color }}>
-              {collaborator.initials}
-            </div>
-            <span>{collaborator.name}</span>
+        {currentUser && <div className="px-2 py-1.5 text-xs text-muted-foreground">Conectado como <strong>{currentUser.name}</strong></div>}
+        {isAdmin && (
+          <DropdownMenuItem className="flex cursor-pointer items-center gap-2" onClick={() => setPinsOpen(true)}>
+            <Lock className="h-4 w-4" /> PINs da equipe
           </DropdownMenuItem>
-        ))}
+        )}
         <DropdownMenuSeparator />
         <TemaMenu />
         {currentUser && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="flex cursor-pointer items-center gap-2 text-muted-foreground" onClick={clearUser}>
+            <DropdownMenuItem className="flex cursor-pointer items-center gap-2 text-muted-foreground" onClick={() => void signOut()}>
               <LogOut className="h-4 w-4" />
-              Trocar usuário
+              Sair
             </DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+    {isAdmin && <PinManagerDialog open={pinsOpen} onOpenChange={setPinsOpen} />}
+    </>
   );
 }

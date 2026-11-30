@@ -287,6 +287,19 @@ autenticados. Permissoes publicas dos dominios operacionais permanecem intactas.
   vieram dele continuam subindo um ponto de peso a cada `weight_step_days`.
 - Desenho completo em `docs/roadmap/PROCESSOS_V2.md`.
 
+## D-026 - Entrada geral do Radar por perfil e PIN (2026-11-30)
+
+- Decisao do Patrick (admin) em 30/11/2026: todo o Radar passa a exigir
+  perfil + PIN antes de mostrar qualquer tela. Substitui a regra que mantinha
+  o acesso sem login na versao publicada.
+- PIN de 4 a 8 numeros; no primeiro acesso a pessoa cria o proprio PIN.
+  Sessao de 30 dias guardada no aparelho; 5 erros bloqueiam 15 minutos.
+- O admin (collaborators.role = 'admin') redefine PINs pelo menu do perfil
+  ("PINs da equipe"); cada reset vai para activity_logs.
+- Limite conhecido: as tabelas continuam com leitura e escrita publicas no
+  banco. O portao protege a interface; fechar o banco exige migrar as
+  politicas para sessao verificada em etapa propria.
+
 ## Decisoes pendentes
 
 
