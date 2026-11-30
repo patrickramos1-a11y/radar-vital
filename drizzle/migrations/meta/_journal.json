@@ -134,6 +134,13 @@
       "when": 1795715439828,
       "tag": "0018_acompanhamentos_recorrentes",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796070617018,
+      "tag": "0019_radar_team_self_enrollment",
+      "breakpoints": true
     }
   ]
 }
