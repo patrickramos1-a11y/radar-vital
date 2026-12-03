@@ -37,9 +37,9 @@ Esperado: lista vazia; nenhuma gravação. Uma conta sem vínculo privado ativo 
 
 ## Campos da publicação
 Ferramenta: `ramon_upsert_alert`
-- `client_id`: UUID retornado pela busca; ausente/nulo mantém em revisão.
+- `client_id`: UUID retornado pela busca; obrigatório para gravar no caminho OAuth.
 - `client_name`: nome exato confirmado.
-- `unit`: filial ou instalação específica, nunca município. Unidade desconhecida permanece em revisão até confirmação administrativa.
+- `unit`: filial ou instalação específica, nunca município. Unidade desconhecida é recusada no caminho OAuth até confirmação administrativa.
 - `alert_type`: `notificacao`, `vistoria`, `protocolo` ou `emissao`.
 - `event_kind`: evento estável, distinguindo vistoria agendada, remarcada e realizada; protocolo não é licença emitida.
 - `process_ref`: referência estável e sanitizada do processo.
@@ -67,7 +67,37 @@ Exemplo fictício para banco isolado, **não executar no banco real**:
   "historical":true
 }
 ```
-Esperado: revisão, sem publicação comum nem notificação. A chave deriva de cliente, processo, tipo, evento e data original; reenvio atualiza o mesmo evento, eventos distintos permanecem separados. Histórico não substitui eventos mais recentes.
+Esperado após a rodada 1: `refused` por cliente e unidade não confirmados, sem
+gravação nem notificação. A chave deriva de cliente, unidade, processo, tipo,
+evento e data original; reenvio igual preserva o ID e não notifica novamente.
+Histórico não substitui eventos mais recentes.
+
+## Rodada 1 operacional — ainda não liberada
+
+A implementação em revisão exige aplicar, somente depois de aprovação e teste
+em homologação, as migrations `0026_radar_alert_receipts.sql`,
+`0027_ramon_alert_unit_identity.sql` e `0028_ramon_operational_alerts.sql`, nessa
+ordem. A 0028 não deve ser executada isoladamente. No caminho OAuth, cliente
+ambíguo, unidade não confirmada e campos destinados a outro canal são recusados
+sem criar alerta em revisão. O retorno contém `id` e `outcome`: `created`,
+`updated`, `already_existed` ou `refused`. A autoria é a conta OAuth dedicada
+do Ramon; o PIN do Patrick só serve para autorizar ou revogar o vínculo.
+
+Exemplo exclusivamente fictício de retorno da vistoria para Cliente Teste /
+Unidade Piloto, processo TESTE-RAMON-000:
+
+```json
+{"ok":true,"id":"00000000-0000-4000-8000-000000000099","created":true,"outcome":"created","review_state":"published","historical":false}
+```
+
+Para a liberação real, abra **Agent integrations** no editor Lovable do Radar,
+copie de lá o endereço MCP oficial do aplicativo e configure-o como conexão
+OAuth personalizada no ChatGPT que executará o Ramon. A URL da tela de login,
+o manifesto e um HTTP 401 não comprovam a disponibilidade das ferramentas:
+confira `ramon_lookup_clients` e `ramon_upsert_alert` no catálogo desse mesmo
+contexto, autorize a conta vinculada e faça primeiro uma consulta fictícia.
+Não execute o exemplo de gravação em produção. Revogar na tela de conexão
+bloqueia novas chamadas imediatamente, inclusive com token ainda válido.
 
 ## Limites e testes
 O MCP utiliza credenciais OAuth delegadas e chamadas restritas; não usa o segredo da API legada. Essa API permanece independente, com sua chave revogável, mas não é o caminho solicitado para o ChatGPT.

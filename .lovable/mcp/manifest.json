@@ -47,7 +47,7 @@
       {
         "name": "ramon_upsert_alert",
         "title": "Registrar alerta interno do Ramon",
-        "description": "Cria ou atualiza apenas um evento do Ramon, sem duplicar; cliente ou unidade não confirmados ficam em revisão e eventos antigos ficam como histórico.",
+        "description": "Cria ou atualiza um alerta interno do Ramon. Cliente e unidade devem estar confirmados; o retorno informa criado, atualizado, já existente ou recusado.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -67,7 +67,7 @@
                   "type": "null"
                 }
               ],
-              "description": "UUID confirmado pela busca; omita se ainda não confirmado."
+              "description": "UUID confirmado pela busca; obrigatório para gravar."
             },
             "client_name": {
               "type": "string",
@@ -79,7 +79,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 140,
-              "description": "Filial ou instalação, nunca município; não confirmada fica em revisão."
+              "description": "Filial ou instalação confirmada; unidade desconhecida é recusada."
             },
             "alert_type": {
               "type": "string",

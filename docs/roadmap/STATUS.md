@@ -1,6 +1,25 @@
 # Estado de Execucao
 
-Atualizado em: 2026-11-30
+Atualizado em: 2026-12-03
+
+## Ramon — rodada 1 operacional (IMPLEMENTADO EM BRANCH LOCAL; AGUARDA REVISAO)
+
+- Branch `feat/ramon-operational-alerts-review`, baseada em `feat/ramon-gmail-radar`
+  para preservar as dependencias das migrations 0026 e 0027. Nenhuma parte do
+  leitor de Gmail ou do agendamento foi alterada ou ativada.
+- Migration 0028 restringe a RPC OAuth a um cliente AC ativo de nome unico e
+  uma unidade confirmada. Campos extras, inclusive tentativa de mural publico,
+  sao recusados. Reenvio igual retorna o mesmo ID sem nova escrita/notificacao;
+  alteracao retorna `updated`; remarcacao gera evento separado. Autoria da conta
+  OAuth do Ramon fica registrada no alerta, sem usar o perfil do Patrick.
+- PGlite ficticio: Cliente Teste / Unidade Piloto / TESTE-RAMON-000, incluindo
+  consulta, criacao, replay, remarcacao, unidade recusada e revogacao. Vitest:
+  295 aprovados, 5 ignorados com `NODE_OPTIONS=--no-webstorage`; build e tsc
+  aprovados; arquivos alterados sem erros de lint. Lint global: 53 erros e 27
+  avisos preexistentes nesta base. `npm ci` nao executa porque o lockfile da
+  branch de origem esta fora de sincronia; instalacao local sem regrava-lo.
+- Nao houve push, deploy, migration de producao nem alerta real. Falta revisao,
+  teste OAuth com banco isolado e prova do catalogo no mesmo ChatGPT executor.
 
 ## Gmail de Projetos → alertas internos (VALIDADO EM AMBIENTE ISOLADO; AGUARDA REVISAO)
 

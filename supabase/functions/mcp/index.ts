@@ -76,11 +76,11 @@ var date = z2.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 var upsert_client_alert_default = defineTool2({
   name: "ramon_upsert_alert",
   title: "Registrar alerta interno do Ramon",
-  description: "Cria ou atualiza apenas um evento do Ramon, sem duplicar; cliente ou unidade n\xE3o confirmados ficam em revis\xE3o e eventos antigos ficam como hist\xF3rico.",
+  description: "Cria ou atualiza um alerta interno do Ramon. Cliente e unidade devem estar confirmados; o retorno informa criado, atualizado, j\xE1 existente ou recusado.",
   inputSchema: {
-    client_id: z2.string().uuid().nullable().optional().describe("UUID confirmado pela busca; omita se ainda n\xE3o confirmado."),
+    client_id: z2.string().uuid().nullable().optional().describe("UUID confirmado pela busca; obrigat\xF3rio para gravar."),
     client_name: z2.string().trim().min(1).max(140).describe("Nome exato do cliente."),
-    unit: z2.string().trim().min(1).max(140).describe("Filial ou instala\xE7\xE3o, nunca munic\xEDpio; n\xE3o confirmada fica em revis\xE3o."),
+    unit: z2.string().trim().min(1).max(140).describe("Filial ou instala\xE7\xE3o confirmada; unidade desconhecida \xE9 recusada."),
     alert_type: z2.enum(["notificacao", "vistoria", "protocolo", "emissao", "auto_infracao"]).describe("Tipo comprovado do evento."),
     event_kind: z2.string().trim().min(1).max(60).describe("Evento est\xE1vel: vistoria_agendada, vistoria_remarcada, vistoria_realizada, protocolo_realizado ou licenca_emitida."),
     process_ref: z2.string().trim().min(1).max(120).describe("Refer\xEAncia est\xE1vel do processo, sem dados pessoais."),
@@ -113,7 +113,7 @@ var mcp_default = defineMcp({
     acceptedAudiences: "authenticated",
     requireOAuthClientClaim: true
   }),
-  instructions: "Integra\xE7\xE3o privada do Ramon para alertas internos. Consulte clientes AC ativos e unidades confirmadas antes de registrar. N\xE3o envie e-mails completos, anexos, dados pessoais ou links privados. Cliente/unidade n\xE3o confirmados ficam em revis\xE3o. Preserve cliente, processo, tipo, evento e data original nos reenvios. Eventos diferentes devem permanecer separados. Dados antigos entram como hist\xF3rico; n\xE3o invente prazos e n\xE3o confunda protocolo com emiss\xE3o. A autoriza\xE7\xE3o \xE9 restrita e revog\xE1vel; n\xE3o oferece acesso ao restante do Radar.",
+  instructions: "Integra\xE7\xE3o privada do Ramon para alertas internos. Consulte clientes AC ativos e unidades confirmadas antes de registrar. N\xE3o envie e-mails completos, anexos, dados pessoais ou links privados. Cliente ou unidade n\xE3o confirmados s\xE3o recusados. Preserve cliente, unidade, processo, tipo, evento e data original nos reenvios. Eventos diferentes devem permanecer separados. Dados antigos entram como hist\xF3rico; n\xE3o invente prazos e n\xE3o confunda protocolo com emiss\xE3o. A autoriza\xE7\xE3o \xE9 restrita e revog\xE1vel; n\xE3o oferece acesso ao restante do Radar.",
   tools: [lookup_alert_clients_default, upsert_client_alert_default]
 });
 

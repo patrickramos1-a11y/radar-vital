@@ -7,11 +7,11 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export default defineTool({
   name: "ramon_upsert_alert",
   title: "Registrar alerta interno do Ramon",
-  description: "Cria ou atualiza apenas um evento do Ramon, sem duplicar; cliente ou unidade não confirmados ficam em revisão e eventos antigos ficam como histórico.",
+  description: "Cria ou atualiza um alerta interno do Ramon. Cliente e unidade devem estar confirmados; o retorno informa criado, atualizado, já existente ou recusado.",
   inputSchema: {
-    client_id: z.string().uuid().nullable().optional().describe("UUID confirmado pela busca; omita se ainda não confirmado."),
+    client_id: z.string().uuid().nullable().optional().describe("UUID confirmado pela busca; obrigatório para gravar."),
     client_name: z.string().trim().min(1).max(140).describe("Nome exato do cliente."),
-    unit: z.string().trim().min(1).max(140).describe("Filial ou instalação, nunca município; não confirmada fica em revisão."),
+    unit: z.string().trim().min(1).max(140).describe("Filial ou instalação confirmada; unidade desconhecida é recusada."),
     alert_type: z.enum(["notificacao", "vistoria", "protocolo", "emissao", "auto_infracao"]).describe("Tipo comprovado do evento."),
     event_kind: z.string().trim().min(1).max(60).describe("Evento estável: vistoria_agendada, vistoria_remarcada, vistoria_realizada, protocolo_realizado ou licenca_emitida."),
     process_ref: z.string().trim().min(1).max(120).describe("Referência estável do processo, sem dados pessoais."),

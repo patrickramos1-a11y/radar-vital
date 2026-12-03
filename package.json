@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:ramon-alerts": "node supabase/tests/ramon_alerts/test.mjs && node supabase/tests/ramon_alerts/oauth.test.mjs && node supabase/tests/ramon_alerts/inbox.mjs && node supabase/tests/ramon_alerts/operational.test.mjs",
     "test:ramon-gmail": "node --test scripts/ramon-gmail/checks.mjs && node supabase/tests/ramon_alerts/test.mjs && node supabase/tests/ramon_alerts/oauth.test.mjs && node supabase/tests/ramon_alerts/inbox.mjs && node supabase/tests/ramon_alerts/gmail-flow.mjs"
   },
   "dependencies": {
