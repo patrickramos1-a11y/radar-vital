@@ -190,6 +190,13 @@
       "when": 1796075747603,
       "tag": "0026_radar_alert_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796313600000,
+      "tag": "0027_ramon_alert_unit_identity",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import path from "path";
 import { fileURLToPath } from "url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Standalone PGlite scripts use Node file URLs and run under test:ramon-gmail.
+    exclude: [...configDefaults.exclude, "supabase/tests/**"],
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     coverage: {

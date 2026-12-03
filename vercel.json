@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "feat/ramon-gmail-radar": false
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

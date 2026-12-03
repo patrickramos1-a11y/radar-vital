@@ -2,6 +2,21 @@
 
 Atualizado em: 2026-11-30
 
+## Gmail de Projetos → alertas internos (VALIDADO EM AMBIENTE ISOLADO; AGUARDA REVISAO)
+
+- Ramo separado `feat/ramon-gmail-radar`, sobre a revisão `973f609` do PR #10.
+  A integração existente de PIN, OAuth e leitura/arquivo foi preservada.
+- Implementados dois adaptadores, Gmail somente leitura e Radar MCP, triagem de
+  ocorrências verificadas, unidade confirmada, prévia e aprovação por alerta.
+- Migration aditiva 0027 após 0026, com identidade por unidade, proteção de
+  prazos já comprovados e reenvio sem duplicação. Não reescreve chaves antigas.
+- Verificação isolada: 12 testes novos, quatro suites PGlite fictícias e
+  Vitest com 295 aprovados e 5 ignorados. Build aprovado. Lint fica com os
+  mesmos 59 erros e 27 avisos da base, sem regressão.
+- Nenhuma ativação, publicação, gravação em produção ou novo agendamento.
+  Falta prova de acesso aos dois comandos no mesmo executor e teste OAuth
+  real em homologação depois da revisão. [Guia e exemplo](RAMON_GMAIL_RADAR.md).
+
 ## Ramon — MCP privado OAuth (IMPLEMENTADO; ATIVACAO FINAL PENDENTE)
 
 - D-027: login separado autorizado, sem perfil adicional e sem substituir PIN.
