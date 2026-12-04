@@ -10,7 +10,9 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
   },
-  plugins: [react(), mcpPlugin(), mode === "development" && componentTagger()].filter(Boolean),
+  // The MCP generator emits a Windows filesystem path as an npm: Deno import.
+  // Keep the checked-in Edge Function intact on Windows; CI/Linux regenerates it.
+  plugins: [react(), process.platform !== "win32" && mcpPlugin(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

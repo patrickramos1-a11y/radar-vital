@@ -1,5 +1,39 @@
 # Ramon → MCP privado do Radar Vital
 
+## Preparação de 03/12/2026 — ainda não publicada
+
+O ramo `feat/ramon-operational-alerts-review` acrescenta a migration
+`0029_ramon_scoped_processes.sql` após `0026` → `0027` → `0028`.
+Ela inicia sem nenhuma concessão implícita. Na página
+[Conexão privada do Ramon](https://radar-vital.lovable.app/integracoes/ramon),
+o Patrick usa o PinGate para autorizar a conta OAuth dedicada e seleciona
+**Conceder** separadamente para Alertas internos, Criar processos e Comentar
+internamente em cada cliente e unidade confirmados. **Revogar** retira cada
+concessão; **Revogar autorização → Confirmar revogação** bloqueia a conta
+inteira, mesmo com token ainda válido. O PIN nunca é compartilhado com Ramon.
+
+O catálogo preparado passa a conter `ramon_lookup_clients`,
+`ramon_lookup_assignees`, `ramon_upsert_alert`, `ramon_create_process` e
+`ramon_comment_process`. Processos e comentários só devem ser usados por ordem
+explícita do Patrick. `source_ref` é obrigatório e opaco para toda escrita.
+Comentários do Ramon usam a trilha privada
+`radar_team_private.ramon_internal_process_comments`, exibida no
+acompanhamento do processo a perfis internos verificados; não são inseridos em
+`client_comments`, cuja leitura pública impede garantir audiência interna.
+
+O endereço MCP oficial deve ser copiado no
+[editor do projeto Lovable](https://lovable.dev/projects/ff634e1a-388b-4ec0-8a30-e4b3f23c2e3e),
+em **Agent integrations**, copiando o endereço MCP exibido para este aplicativo. Após configurar a
+conexão OAuth privada no workspace correto, o proprietário faz o clique
+**Aprovar conexão** no consentimento do Radar. Essa URL não foi extraída do
+editor nesta sessão; não use um endereço deduzido do manifesto.
+
+O executor desta conversa não lista as ferramentas do Ramon. O conector
+Supabase recusou o projeto `ixiffabjunvpoizdhwtk`; portanto não houve backup,
+migration, publicação, teste OAuth real, rotina escrita nem carga de 27/11 a
+03/12/2026. Os testes PGlite com dados fictícios passam, mas o portão de
+lançamento permanece fechado.
+
 ## Estado confirmado em 30/11/2026
 - OAuth gerenciado ativado, com cadastro dinâmico de clientes. E-mail/senha já estava habilitado; Google e Lovable foram habilitados nesta entrega. A chave assimétrica ES256 já estava ativa.
 - Catálogo privado extraído: `ramon_lookup_clients` e `ramon_upsert_alert`. Nenhuma ferramenta de colaboradores, tarefas, mural público ou administração é oferecida nesta revisão.

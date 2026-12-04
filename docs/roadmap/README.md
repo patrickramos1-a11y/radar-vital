@@ -23,6 +23,7 @@ O objetivo e permitir que uma nova execucao consiga entender rapidamente:
 | [DATA_MODEL.md](DATA_MODEL.md) | Modelo de dados alvo e regras de integridade |
 | [STATUS.md](STATUS.md) | Estado vivo da execucao e proxima acao |
 | [ISOLATED_VALIDATION.md](ISOLATED_VALIDATION.md) | Roteiro de banco de teste e portao da publicacao unica |
+| [RAMON_RELEASE_GATE.md](RAMON_RELEASE_GATE.md) | Destinos, homologacao, corte e reversao do Ramon |
 | [UNIVERSO_RAMOS_CHALLENGES_PLAN.md](UNIVERSO_RAMOS_CHALLENGES_PLAN.md) | Plano de desafios, metas e operacao interna do Universo Ramos |
 | [UNIVERSO_RAMOS_IMPORT_PROCESS.md](UNIVERSO_RAMOS_IMPORT_PROCESS.md) | Fluxo controlado do Banco Mestre para rascunhos de desafios |
 | [UNIVERSO_RAMOS_OPPORTUNITIES_TREASURY_PLAN.md](UNIVERSO_RAMOS_OPPORTUNITIES_TREASURY_PLAN.md) | Banco de oportunidades, Tesouro, saques individuais, cores e artes setoriais |

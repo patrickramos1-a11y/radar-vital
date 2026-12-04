@@ -11,13 +11,13 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:ramon-alerts": "node supabase/tests/ramon_alerts/test.mjs && node supabase/tests/ramon_alerts/oauth.test.mjs && node supabase/tests/ramon_alerts/inbox.mjs && node supabase/tests/ramon_alerts/operational.test.mjs",
+    "test:ramon-alerts": "node supabase/tests/ramon_alerts/test.mjs && node supabase/tests/ramon_alerts/oauth.test.mjs && node supabase/tests/ramon_alerts/inbox.mjs && node supabase/tests/ramon_alerts/operational.test.mjs && node supabase/tests/ramon_alerts/processes.test.mjs",
     "test:ramon-gmail": "node --test scripts/ramon-gmail/checks.mjs && node supabase/tests/ramon_alerts/test.mjs && node supabase/tests/ramon_alerts/oauth.test.mjs && node supabase/tests/ramon_alerts/inbox.mjs && node supabase/tests/ramon_alerts/gmail-flow.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
     "@lovable.dev/cloud-auth-js": "^1.3.0",
-    "@lovable.dev/mcp-js": "^3.6.0",
+    "@lovable.dev/mcp-js": "3.6.0",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",
     "@radix-ui/react-aspect-ratio": "^1.1.7",

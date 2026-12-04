@@ -1,6 +1,15 @@
 # Estado de Execucao
 
-Atualizado em: 2026-12-03
+Atualizado em: 2026-12-04
+
+## Verificação do portão em 04/12/2026 (BLOQUEADO)
+
+- `radar-vital.vercel.app` pertence ao projeto Vercel `radar-vital`; a produção observada ainda usa `main` em `cab9fb1`. O bundle publicado aponta para `ixiffabjunvpoizdhwtk.supabase.co`. O projeto Lovable do Painel é `ff634e1a-388b-4ec0-8a30-e4b3f23c2e3e`; não foi feita publicação nessa segunda superfície.
+- O log Drizzle consultado pelo projeto Lovable termina em `0025_index_ramon_oauth_grants_collaborator`; `radar_team_alert_inbox` não existe. A sequência pendente é `0026` → `0027` → `0028`, sem editar migrações aplicadas.
+- O conector Supabase recusou acesso ao projeto `ixiffabjunvpoizdhwtk`. Não há backup restaurável nem homologação OAuth real verificados. `ramon_lookup_clients` e `ramon_upsert_alert` não aparecem entre as ferramentas deste executor; a rotina agendada também não foi comprovada. Nenhuma migração, publicação ou primeira carga ocorreu nesta rodada.
+- A nova migration local `0029_ramon_scoped_processes.sql` prepara concessões por operação, cliente e unidade, criação idempotente de Processo V2 e acompanhamento em tabela privada. `client_comments.task_id` tem leitura pública no schema atual e foi preservada sem escrita do Ramon. Como `tasks` não tem unidade, o Ramon só pode comentar processos cuja unidade ele comprovou ao criá-los. As novas RPCs e ferramentas não estão implantadas nem disponíveis no executor desta conversa.
+- Corrigido o lockfile: `npm ci` passou. Alertas e Gmail fictícios, cenários de escopo/processo/comentário em PGlite, 295 testes Vitest aprovados (5 ignorados), TypeScript, lint dirigido e build passaram. Lint global: 53 erros e 27 avisos preexistentes em arquivos fora desta alteração. O build em Windows foi ajustado para preservar a Edge Function MCP versionada, pois o gerador emitia um import local inválido nesse ambiente.
+- Antes de aplicar migrations: gerar backup restaurável do banco correto, testar `0026` → `0027` → `0028` → `0029` em homologação isolada, conferir o dry-run e registrar reversão por restauração. Antes de ativar escrita: testar OAuth, escopo, audiência e releitura no destino oficial. Nenhum registro real foi gravado.
 
 ## Ramon — rodada 1 operacional (IMPLEMENTADO EM BRANCH LOCAL; AGUARDA REVISAO)
 
@@ -17,7 +26,7 @@ Atualizado em: 2026-12-03
   295 aprovados, 5 ignorados com `NODE_OPTIONS=--no-webstorage`; build e tsc
   aprovados; arquivos alterados sem erros de lint. Lint global: 53 erros e 27
   avisos preexistentes nesta base. `npm ci` nao executa porque o lockfile da
-  branch de origem esta fora de sincronia; instalacao local sem regrava-lo.
+  branch de origem estava fora de sincronia; corrigido nesta verificação.
 - Nao houve push, deploy, migration de producao nem alerta real. Falta revisao,
   teste OAuth com banco isolado e prova do catalogo no mesmo ChatGPT executor.
 

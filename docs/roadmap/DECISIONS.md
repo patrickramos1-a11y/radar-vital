@@ -315,6 +315,29 @@ autenticados. Permissoes publicas dos dominios operacionais permanecem intactas.
 - A ativacao do OAuth nao comprova publicacao nem execucao de tarefas agendadas
   no ChatGPT; esses fluxos exigem verificacao separada.
 
+## D-028 - Escopo operacional e acompanhamento interno do Ramon (2026-12-04)
+
+- Amplia D-027 por autorizacao expressa do Patrick: o Ramon pode registrar
+  alertas internos, criar processos V2 e comentar em processos, somente nos
+  clientes AC, unidades e operacoes concedidos individualmente.
+- O ator e sempre a conta OAuth dedicada. O PIN humano apenas autoriza e
+  revoga; nenhuma entrada do cliente pode informar o autor. O banco confere
+  identidade, concessao e vinculos a cada chamada e guarda origem, ID da
+  operacao, destino, data e resultado na trilha privada.
+- Processos exigem responsavel ativo vinculado ao cliente, peso explicito e
+  evidencia quando houver vencimento. Reenvio usa idempotencia no servidor.
+  Nenhuma recorrencia, conclusao ou exclusao e executada pelo Ramon.
+- D-025 continua definindo o acompanhamento humano em
+  `client_comments.task_id`. Como essa tabela tem leitura publica na versao
+  atual, os comentarios do Ramon usam a trilha privada
+  `ramon_internal_process_comments`, ligada ao ID do processo e exibida no
+  acompanhamento interno. Como `tasks` nao registra unidade, a operacao so
+  comenta processos criados pelo Ramon com unidade comprovada. Nao alterar as
+  politicas operacionais existentes sem outra decisao e teste de compatibilidade.
+- A rotina de Gmail recebe apenas a permissao de publicar alertas internos
+  selecionados; criacao e comentario de processo exigem ordem explicita do
+  Patrick. A permissao OAuth isolada nao ativa nenhuma rotina.
+
 ## Decisoes pendentes
 
 

@@ -45,6 +45,37 @@
         "outputSchema": null
       },
       {
+        "name": "ramon_lookup_assignees",
+        "title": "Conferir responsáveis do cliente",
+        "description": "Lista responsáveis ativos vinculados ao cliente e unidade concedidos para criação de processo.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "client_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            }
+          },
+          "required": [
+            "client_id",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "ramon_upsert_alert",
         "title": "Registrar alerta interno do Ramon",
         "description": "Cria ou atualiza um alerta interno do Ramon. Cliente e unidade devem estar confirmados; o retorno informa criado, atualizado, já existente ou recusado.",
@@ -152,16 +183,9 @@
               "description": "Próximo passo, sem inventar prazo ou responsável."
             },
             "source_ref": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 200
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Referência interna opaca para auditoria, sem link privado do Gmail."
+              "type": "string",
+              "pattern": "^[A-Za-z0-9:_-]{1,200}$",
+              "description": "ID opaco obrigatório da origem, sem link privado do Gmail."
             },
             "historical": {
               "type": "boolean",
@@ -177,7 +201,153 @@
             "summary",
             "original_date",
             "status",
-            "next_step"
+            "next_step",
+            "source_ref"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "ramon_create_process",
+        "title": "Criar processo confirmado",
+        "description": "Cria um processo V2 sem recorrência para cliente e unidade concedidos, com responsável identificado e chave de idempotência.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "client_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "client_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "assignee_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "due_date": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "deadline_evidence": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "weight": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5,
+              "description": "Peso 5 = Máxima."
+            },
+            "source_ref": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9:_-]{1,200}$",
+              "description": "ID opaco e estável desta ordem explícita."
+            }
+          },
+          "required": [
+            "client_id",
+            "client_name",
+            "unit",
+            "title",
+            "description",
+            "assignee_id",
+            "weight",
+            "source_ref"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "ramon_comment_process",
+        "title": "Comentar processo internamente",
+        "description": "Comenta internamente apenas processo criado pelo Ramon com unidade comprovada. Não envia comunicação externa nem escreve em client_comments.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "client_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "client_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 140
+            },
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "comment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "source_ref": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9:_-]{1,200}$",
+              "description": "ID opaco e estável desta ordem explícita."
+            }
+          },
+          "required": [
+            "client_id",
+            "client_name",
+            "unit",
+            "task_id",
+            "comment",
+            "source_ref"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"

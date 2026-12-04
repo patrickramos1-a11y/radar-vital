@@ -39,8 +39,7 @@ function supabasePublishableKey() {
         const key = [keys.default, ...Object.values(keys)].find((v) => typeof v === "string" && v.trim().startsWith("sb_publishable_"))?.trim();
         if (key) return key;
       }
-    } catch {
-    }
+    } catch { /* optional keyset is malformed; use the next key source */ }
   }
   const legacy = configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]);
   if (legacy) return legacy;
@@ -56,7 +55,7 @@ function supabaseForUser(ctx) {
 }
 
 // src/lib/mcp/tools/lookup-alert-clients.ts
-var lookup_alert_clients_default = defineTool({
+const lookup_alert_clients_default = defineTool({
   name: "ramon_lookup_clients",
   title: "Conferir cliente e unidade",
   description: "Busca at\xE9 dez clientes AC ativos e suas unidades explicitamente confirmadas, com autoriza\xE7\xE3o privada do Ramon.",
@@ -72,8 +71,8 @@ var lookup_alert_clients_default = defineTool({
 // src/lib/mcp/tools/upsert-client-alert.ts
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@3.6.0";
 import { z as z2 } from "npm:zod@^3.25.76";
-var date = z2.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-var upsert_client_alert_default = defineTool2({
+const date = z2.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const upsert_client_alert_default = defineTool2({
   name: "ramon_upsert_alert",
   title: "Registrar alerta interno do Ramon",
   description: "Cria ou atualiza um alerta interno do Ramon. Cliente e unidade devem estar confirmados; o retorno informa criado, atualizado, j\xE1 existente ou recusado.",
@@ -90,7 +89,7 @@ var upsert_client_alert_default = defineTool2({
     proven_deadline: date.nullable().optional().describe("Prazo somente quando comprovado."),
     deadline_evidence: z2.string().trim().max(300).nullable().optional().describe("Evid\xEAncia do prazo; obrigat\xF3ria quando proven_deadline for informado."),
     next_step: z2.string().trim().min(1).max(500).describe("Pr\xF3ximo passo, sem inventar prazo ou respons\xE1vel."),
-    source_ref: z2.string().trim().max(200).nullable().optional().describe("Refer\xEAncia interna opaca para auditoria, sem link privado do Gmail."),
+    source_ref: z2.string().trim().regex(/^[A-Za-z0-9:_-]{1,200}$/).describe("ID opaco obrigatório da origem, sem link privado do Gmail."),
     historical: z2.boolean().optional().describe("true para hist\xF3rico, sem nova notifica\xE7\xE3o e sem sobrescrever eventos recentes.")
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -102,9 +101,65 @@ var upsert_client_alert_default = defineTool2({
   }
 });
 
+// src/lib/mcp/tools/lookup-assignees.ts
+const lookup_assignees_default = defineTool2({
+  name: "ramon_lookup_assignees",
+  title: "Conferir responsáveis do cliente",
+  description: "Lista responsáveis ativos vinculados ao cliente e unidade concedidos para criação de processo.",
+  inputSchema: { client_id: z2.string().uuid(), unit: z2.string().trim().min(1).max(140) },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ client_id, unit }, ctx) => {
+    const { data, error } = await supabaseForUser(ctx).rpc("ramon_oauth_lookup_assignees", { p_client: client_id, p_unit: unit });
+    if (error) return { content: [{ type: "text", text: "Consulta recusada. Confira OAuth e concessão do cliente." }], isError: true };
+    return { content: [{ type: "text", text: JSON.stringify({ assignees: data ?? [] }) }] };
+  }
+});
+
+// src/lib/mcp/tools/create-process.ts
+const create_process_default = defineTool2({
+  name: "ramon_create_process",
+  title: "Criar processo confirmado",
+  description: "Cria um processo V2 sem recorrência para cliente e unidade concedidos, com responsável identificado e chave de idempotência.",
+  inputSchema: {
+    client_id: z2.string().uuid(), client_name: z2.string().trim().min(1).max(140),
+    unit: z2.string().trim().min(1).max(140), title: z2.string().trim().min(1).max(180),
+    description: z2.string().trim().min(1).max(4000), assignee_id: z2.string().uuid(),
+    due_date: date.nullable().optional(), deadline_evidence: z2.string().trim().max(300).nullable().optional(),
+    weight: z2.number().int().min(1).max(5).describe("Peso 5 = Máxima."),
+    source_ref: z2.string().trim().regex(/^[A-Za-z0-9:_-]{1,200}$/).describe("ID opaco e estável desta ordem explícita.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const { data, error } = await supabaseForUser(ctx).rpc("ramon_oauth_create_process", { p: input });
+    if (error) return { content: [{ type: "text", text: "Criação recusada. Confira OAuth, concessão e vínculo do processo." }], isError: true };
+    const ok = data && typeof data === "object" && !Array.isArray(data) && data.ok === true;
+    return { content: [{ type: "text", text: JSON.stringify(data) }], isError: !ok };
+  }
+});
+
+// src/lib/mcp/tools/comment-process.ts
+const comment_process_default = defineTool2({
+  name: "ramon_comment_process",
+  title: "Comentar processo internamente",
+  description: "Comenta internamente apenas processo criado pelo Ramon com unidade comprovada. Não envia comunicação externa nem escreve em client_comments.",
+  inputSchema: {
+    client_id: z2.string().uuid(), client_name: z2.string().trim().min(1).max(140),
+    unit: z2.string().trim().min(1).max(140), task_id: z2.string().uuid(),
+    comment: z2.string().trim().min(1).max(2000),
+    source_ref: z2.string().trim().regex(/^[A-Za-z0-9:_-]{1,200}$/).describe("ID opaco e estável desta ordem explícita.")
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  handler: async (input, ctx) => {
+    const { data, error } = await supabaseForUser(ctx).rpc("ramon_oauth_comment_process", { p: input });
+    if (error) return { content: [{ type: "text", text: "Comentário recusado. Confira OAuth, concessão e vínculo do processo." }], isError: true };
+    const ok = data && typeof data === "object" && !Array.isArray(data) && data.ok === true;
+    return { content: [{ type: "text", text: JSON.stringify(data) }], isError: !ok };
+  }
+});
+
 // src/lib/mcp/index.ts
-var projectRef = "ixiffabjunvpoizdhwtk";
-var mcp_default = defineMcp({
+const projectRef = "ixiffabjunvpoizdhwtk";
+const mcp_default = defineMcp({
   name: "painel-de-clientes-sisramos",
   title: "PAINEL DE CLIENTES - SISRAMOS",
   version: "1.0.0",
@@ -113,8 +168,8 @@ var mcp_default = defineMcp({
     acceptedAudiences: "authenticated",
     requireOAuthClientClaim: true
   }),
-  instructions: "Integra\xE7\xE3o privada do Ramon para alertas internos. Consulte clientes AC ativos e unidades confirmadas antes de registrar. N\xE3o envie e-mails completos, anexos, dados pessoais ou links privados. Cliente ou unidade n\xE3o confirmados s\xE3o recusados. Preserve cliente, unidade, processo, tipo, evento e data original nos reenvios. Eventos diferentes devem permanecer separados. Dados antigos entram como hist\xF3rico; n\xE3o invente prazos e n\xE3o confunda protocolo com emiss\xE3o. A autoriza\xE7\xE3o \xE9 restrita e revog\xE1vel; n\xE3o oferece acesso ao restante do Radar.",
-  tools: [lookup_alert_clients_default, upsert_client_alert_default]
+  instructions: "Ramon opera somente nos clientes, unidades e operações concedidos. Consulte cliente, unidade e responsável antes de registrar. Alertas entram apenas no mural interno; processos e comentários exigem ordem explícita de Patrick. Comentários do Ramon usam trilha interna privada. Preserve ID opaco da origem para reenvios; remarcação é outro evento. Não envie e-mails completos, anexos, dados pessoais ou links privados. Não invente prazos, não confunda protocolo com emissão e não use o PIN humano.",
+  tools: [lookup_alert_clients_default, lookup_assignees_default, upsert_client_alert_default, create_process_default, comment_process_default]
 });
 
 // lovable-mcp-supabase-entry.ts

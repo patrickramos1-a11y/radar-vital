@@ -21,7 +21,7 @@ export default defineTool({
     proven_deadline: date.nullable().optional().describe("Prazo somente quando comprovado."),
     deadline_evidence: z.string().trim().max(300).nullable().optional().describe("Evidência do prazo; obrigatória quando proven_deadline for informado."),
     next_step: z.string().trim().min(1).max(500).describe("Próximo passo, sem inventar prazo ou responsável."),
-    source_ref: z.string().trim().max(200).nullable().optional().describe("Referência interna opaca para auditoria, sem link privado do Gmail."),
+    source_ref: z.string().trim().regex(/^[A-Za-z0-9:_-]{1,200}$/).describe("ID opaco obrigatório da origem, sem link privado do Gmail."),
     historical: z.boolean().optional().describe("true para histórico, sem nova notificação e sem sobrescrever eventos recentes."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },

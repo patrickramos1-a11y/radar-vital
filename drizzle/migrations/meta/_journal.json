@@ -204,6 +204,13 @@
       "when": 1796316856837,
       "tag": "0028_ramon_operational_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796340000000,
+      "tag": "0029_ramon_scoped_processes",
+      "breakpoints": true
     }
   ]
 }
