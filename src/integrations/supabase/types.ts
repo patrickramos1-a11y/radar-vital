@@ -3727,6 +3727,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_audit_client_item_v3: {
+        Args: {
+          p_assignee_id?: string | null
+          p_item_id: string
+          p_notes?: string | null
+          p_status: string
+          p_token?: string | null
+        }
+        Returns: undefined
+      }
       update_audit_client_result: {
         Args: {
           p_actor_name?: string
@@ -3734,6 +3744,16 @@ export type Database = {
           p_notes?: string
           p_result: string
           p_result_id: string
+        }
+        Returns: undefined
+      }
+      update_audit_client_result_v2: {
+        Args: {
+          p_evidence_url?: string | null
+          p_notes?: string | null
+          p_result: string
+          p_result_id: string
+          p_token?: string | null
         }
         Returns: undefined
       }
