@@ -1,6 +1,6 @@
 import path from "path";
 import { fileURLToPath } from "url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
@@ -12,6 +12,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // These PGlite scripts run directly with Node; Vitest rewrites their file URLs on Windows.
+    exclude: [...configDefaults.exclude, "supabase/tests/**/*.test.mjs"],
     coverage: {
       reporter: ["text", "html"],
     },

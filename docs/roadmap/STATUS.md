@@ -543,3 +543,10 @@ Nenhuma conclusao de fase autoriza publicacao individual. A liberacao para
 producao deve ser registrada apenas na Fase 7.
 
 2026-11-30 — Ramon: API privada de alertas internos criada; unidades são filiais/instalações explicitamente confirmadas. Testes isolados fictícios passaram; API real recusa chave inválida e cliente inexistente, sem gravação. Tela conferida em desktop/celular com respostas fictícias interceptadas. Instruções: docs/lovable/ramon/CONEXAO.md. Nenhum e-mail importado. Pendente: modalidade do Ramon no ChatGPT, conexão por conta do usuário e republicação da tela.
+
+2026-12-04 - Processos planejados na Central do Cliente
+Resumo: processos com planejamento futuro ficam no grupo recolhido Planejados, pesquisavel como Concluidos. Antes da data planejada, processo e etapas nao entram na lista nem nos indicadores ativos do cliente; na data, entram automaticamente se ainda abertos. A busca geral da aba Processos encontra planejados e o painel de peso Maxima permanece restrito aos ativos (D-029).
+Arquivos: TaskModal, useTasks, processModel, ProcessesTab, centralMetrics, JackboxPanel, JackboxUnified, testes e configuracao Vitest.
+Migrations: nenhuma.
+Testes: TypeScript, build, 297 testes Vitest aprovados (5 pulados) e lint dos arquivos alterados aprovados; teste OAuth isolado aprovado com Node. Lint geral conserva divida anterior (53 erros e 26 avisos fora dos arquivos alterados).
+Resultado: implementacao validada em branch separada; sem migrations. Publicacao depende de integracao em main e smoke test no dominio oficial.

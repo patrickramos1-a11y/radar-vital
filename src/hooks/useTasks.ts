@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
 import { Task, TaskDependency, TaskFormData, TaskTemplate } from '@/types/task';
@@ -11,6 +11,7 @@ import { format } from 'date-fns';
 import { canCompleteTask } from '@/lib/taskOperations';
 import { normalizeProcessWeight, urgencyForWeight, weightForUrgency } from '@/lib/processWeight';
 import { buildFollowUpStep, pendingFollowUpSteps } from '@/lib/recurringFollowUp';
+import { isTaskActiveNow, processDayKey } from '@/lib/processModel';
 
 type TaskRow = Database['public']['Tables']['tasks']['Row'];
 type TaskInsert = Database['public']['Tables']['tasks']['Insert'];
@@ -694,20 +695,23 @@ export function useTasks() {
     return result;
   }, [tasks, updateTask]);
 
+  const taskById = useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks]);
   const getActiveTasksForClient = useCallback((clientId: string) => {
-    return tasks.filter(t => t.client_id === clientId && isOpenTask(t));
-  }, [tasks]);
+    const day = processDayKey();
+    return tasks.filter(task => task.client_id === clientId && isTaskActiveNow(task, taskById, day));
+  }, [tasks, taskById]);
 
   const getTasksForClient = useCallback((clientId: string) => {
     return tasks.filter(t => t.client_id === clientId);
   }, [tasks]);
 
   const getActiveTaskCount = useCallback((clientId: string) => {
-    return tasks.filter(t => t.client_id === clientId && isOpenTask(t)).length;
-  }, [tasks]);
+    const day = processDayKey();
+    return tasks.filter(task => task.client_id === clientId && isTaskActiveNow(task, taskById, day)).length;
+  }, [tasks, taskById]);
 
   const clientsWithActiveTasks = new Set(
-    tasks.filter(isOpenTask).map(t => t.client_id)
+    tasks.filter(task => isTaskActiveNow(task, taskById)).map(task => task.client_id)
   );
 
   const getTasksByCollaborator = useCallback((collaborator: string) => {

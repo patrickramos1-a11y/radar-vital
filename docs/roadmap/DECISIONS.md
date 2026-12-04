@@ -315,6 +315,17 @@ autenticados. Permissoes publicas dos dominios operacionais permanecem intactas.
 - A ativacao do OAuth nao comprova publicacao nem execucao de tarefas agendadas
   no ChatGPT; esses fluxos exigem verificacao separada.
 
+## D-029 - Processos planejados fora da atividade atual (2026-12-04)
+
+- Um processo com `scheduled_for` futuro fica agrupado em Planejados na
+  Central do Cliente, como os concluidos ficam em grupo proprio. Ambos podem
+  ser abertos e encontrados pela busca do cliente.
+- O processo planejado e suas etapas nao contam como atividade nem indicador
+  ativo do cliente antes da data de planejamento. No dia indicado, passam a
+  integrar a lista e os indicadores ativos, se ainda estiverem abertos.
+- A Gestao mantem a contagem separada de Planejados; a busca geral tambem pode
+  encontra-los. O painel de peso Maxima mostra somente processos ativos.
+
 ## Decisoes pendentes
 
 

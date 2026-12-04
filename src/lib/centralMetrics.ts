@@ -2,7 +2,7 @@ import type { Priority } from '@/types/priority';
 import type { Task } from '@/types/task';
 import { assigneeMatches } from '@/lib/taskAssignee';
 import { priorityTaskTreeIds } from '@/lib/taskHierarchy';
-import { buildProcesses, isProcessOpen, processesForAssignee } from '@/lib/processModel';
+import { buildProcesses, isPlannedProcess, isProcessOpen, processesForAssignee } from '@/lib/processModel';
 import { isMaximumWeight, normalizeProcessWeight, weightForUrgency, type ProcessWeight } from '@/lib/processWeight';
 import type { Deliverable } from '@/types/deliverable';
 
@@ -135,8 +135,8 @@ export function processWorkloadFor(
   const all = buildProcesses(tasks).filter(isProcessOpen);
   const mine = name === null ? all : processesForAssignee(all, name);
   const todayKey = dateKey(today);
-  const planned = mine.filter(process => Boolean(process.scheduledFor && process.scheduledFor > todayKey));
-  const active = mine.filter(process => !(process.scheduledFor && process.scheduledFor > todayKey));
+  const planned = mine.filter(process => isPlannedProcess(process, todayKey));
+  const active = mine.filter(process => !isPlannedProcess(process, todayKey));
   return {
     openProcesses: active.length,
     maximumProcesses: active.filter(process => isMaximumWeight(process.weight)).length,

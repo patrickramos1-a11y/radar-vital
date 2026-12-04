@@ -35,6 +35,31 @@ export function isProcessOpen(process: Pick<Process, 'completed' | 'status'>): b
   return !process.completed && process.status !== 'cancelada';
 }
 
+export function processDayKey(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function isPlannedProcess(process: Pick<Process, 'scheduledFor'>, day = processDayKey()): boolean {
+  return Boolean(process.scheduledFor && process.scheduledFor > day);
+}
+
+export function isPlannedTask(task: Pick<Task, 'scheduled_for'>, day = processDayKey()): boolean {
+  return Boolean(task.scheduled_for && task.scheduled_for > day);
+}
+
+/** A etapa de um processo planejado também fica fora dos indicadores ativos. */
+export function isTaskActiveNow(task: Task, taskById: Map<string, Task>, day = processDayKey()): boolean {
+  if (task.completed || task.status === 'cancelada') return false;
+  const visited = new Set<string>();
+  let current: Task | undefined = task;
+  while (current && !visited.has(current.id)) {
+    if (isPlannedTask(current, day)) return false;
+    visited.add(current.id);
+    current = current.parent_task_id ? taskById.get(current.parent_task_id) : undefined;
+  }
+  return current === undefined;
+}
+
 function bySortOrder(a: Task, b: Task): number {
   return (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.created_at.localeCompare(b.created_at);
 }
@@ -112,8 +137,9 @@ export function compareProcesses(a: Process, b: Process): number {
 }
 
 /** Painel: processos abertos de peso Máxima. */
-export function maximumWeightProcesses(processes: Process[]): Process[] {
-  return processes.filter(process => isProcessOpen(process) && isMaximumWeight(process.weight)).sort(compareProcesses);
+export function maximumWeightProcesses(processes: Process[], day = processDayKey()): Process[] {
+  return processes.filter(process => isProcessOpen(process) && !isPlannedProcess(process, day)
+    && isMaximumWeight(process.weight)).sort(compareProcesses);
 }
 
 function sameName(a: string, b: string): boolean {

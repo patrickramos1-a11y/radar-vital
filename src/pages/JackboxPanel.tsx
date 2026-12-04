@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Client } from "@/types/client";
 import { Task } from "@/types/task";
 import { assigneeMatches, assigneeMatchesAny, findCollaboratorColor } from "@/lib/taskAssignee";
+import { isTaskActiveNow, processDayKey } from "@/lib/processModel";
 
 export default function JackboxPanel() {
   const { collaborators: allCollaborators } = useAuth();
@@ -33,7 +34,7 @@ export default function JackboxPanel() {
 
   const clientsWithTasks = useMemo(() => {
     return activeClients.filter(c => getActiveTaskCount(c.id) > 0);
-  }, [activeClients, tasks]);
+  }, [activeClients, getActiveTaskCount]);
 
   const {
     searchQuery,
@@ -59,7 +60,9 @@ export default function JackboxPanel() {
 
   // KPIs
   const kpis = useMemo(() => {
-    const activeTasks = tasks.filter(t => !t.completed);
+    const taskById = new Map(tasks.map(task => [task.id, task]));
+    const day = processDayKey();
+    const activeTasks = tasks.filter(task => isTaskActiveNow(task, taskById, day));
     return {
       totalTasks: activeTasks.length,
       clientsWithTasks: new Set(activeTasks.map(t => t.client_id)).size,
