@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, BadgeCheck, CalendarDays, CalendarPlus, CalendarX2, Check, ClipboardCheck, Clock3, ExternalLink, Eye, FileCheck2, History, Link2, ListChecks, MessageSquareText, PenLine, Plus, Search, Settings2, ShieldCheck, Trash2, User, UserRoundX, X } from '@/components/icones';
+import { AlertTriangle, ArrowLeft, BadgeCheck, CalendarDays, CalendarPlus, CalendarX2, Check, ChevronDown, ClipboardCheck, Clock3, ExternalLink, Eye, FileCheck2, History, Link2, ListChecks, MessageSquareText, PenLine, Plus, Search, Settings2, ShieldCheck, Trash2, User, UserRoundX, X } from '@/components/icones';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -18,6 +18,7 @@ import { getTaskProgress } from '@/lib/taskOperations';
 import { DEFAULT_PROCESS_WEIGHT, normalizeProcessWeight, urgencyForWeight, type ProcessWeight } from '@/lib/processWeight';
 import { weightVisual } from '@/lib/processDisplay';
 import { cn } from '@/lib/utils';
+import { isPlannedTask, processDayKey } from '@/lib/processModel';
 
 const MODALITY_ICONS: Record<TaskModality, typeof Search> = {
   levantamento: Search,
@@ -100,12 +101,15 @@ export function TaskModal({
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
   const [newTaskModality, setNewTaskModality] = useState<TaskModality>('levantamento');
+  const [processSearch, setProcessSearch] = useState('');
+  const [plannedExpanded, setPlannedExpanded] = useState(false);
+  const [completedExpanded, setCompletedExpanded] = useState(false);
 
   const collaboratorColorMap: Record<string, string> = {};
   collaborators.forEach(c => { collaboratorColorMap[c.name] = c.color; });
 
   const taskById = new Map(tasks.map(task => [task.id, task]));
-  const activeTasks = tasks
+  const openRoots = tasks
     .filter(t => {
       if (t.completed || t.status === 'cancelada') return false;
       if (!t.parent_task_id) return true;
@@ -113,7 +117,15 @@ export function TaskModal({
       return !parent || parent.completed || parent.status === 'cancelada';
     })
     .sort((a, b) => normalizeProcessWeight(b.weight) - normalizeProcessWeight(a.weight));
+  const day = processDayKey();
+  const activeTasks = openRoots.filter(task => !isPlannedTask(task, day));
+  const plannedTasks = openRoots.filter(task => isPlannedTask(task, day));
   const completedTasks = tasks.filter(t => !t.parent_task_id && (t.completed || t.status === 'cancelada'));
+  const query = processSearch.trim().toLocaleLowerCase('pt-BR');
+  const matchesSearch = (task: Task) => !query || `${task.title} ${task.description || ''}`.toLocaleLowerCase('pt-BR').includes(query);
+  const visibleActiveTasks = activeTasks.filter(matchesSearch);
+  const visiblePlannedTasks = plannedTasks.filter(matchesSearch);
+  const visibleCompletedTasks = completedTasks.filter(matchesSearch);
   const openTasks = activeTasks.length;
   const overdueTasks = activeTasks.filter((task) => task.due_date && new Date(`${task.due_date}T23:59:59`) < new Date()).length;
   const waitingTasks = activeTasks.filter((task) => task.status === 'aguardando_cliente' || task.status === 'aguardando_terceiro').length;
@@ -128,14 +140,19 @@ export function TaskModal({
       ? workItems
       : workItems.filter(item => item.kind === activeView);
   const overviewItems = [
-    { kind: 'task' as const, label: 'Processos', count: tasks.filter((task) => !task.parent_task_id).length, icon: ClipboardCheck, className: 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100' },
+    { kind: 'task' as const, label: 'Processos ativos', count: activeTasks.length, icon: ClipboardCheck, className: 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100' },
     { kind: 'deliverable' as const, label: 'Entregáveis', count: workItems.filter(item => item.kind === 'deliverable').length, icon: FileCheck2, className: 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' },
     { kind: 'audit' as const, label: 'Auditorias', count: workItems.filter(item => item.kind === 'audit').length, icon: ShieldCheck, className: 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100' },
     { kind: 'comment' as const, label: 'Comentários', count: workItems.filter(item => item.kind === 'comment' && item.status !== 'completed').length, icon: MessageSquareText, className: 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100' },
   ];
 
   useEffect(() => {
-    if (isOpen) setActiveView(normalizeWorkItemFilter(initialView));
+    if (isOpen) {
+      setActiveView(normalizeWorkItemFilter(initialView));
+      setProcessSearch('');
+      setPlannedExpanded(false);
+      setCompletedExpanded(false);
+    }
   }, [initialView, isOpen]);
 
   const handleOpenSource = (item: WorkItem) => {
@@ -384,16 +401,27 @@ export function TaskModal({
                   </div>
                 </div>
 
+                <label className="relative block">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+                  <Input
+                    value={processSearch}
+                    onChange={(event) => setProcessSearch(event.target.value)}
+                    placeholder="Buscar processos ativos, planejados ou concluídos"
+                    aria-label="Buscar processos deste cliente"
+                    className="pl-9"
+                  />
+                </label>
+
                 {/* Processos ativos */}
                 <div className="space-y-1.5">
                   <h4 className="text-sm font-medium text-muted-foreground">
                     Processos ativos ({activeTasks.length})
                   </h4>
-                  {activeTasks.length === 0 ? (
-                    <p className="py-2 text-sm text-muted-foreground/50">Nenhum processo ativo</p>
+                  {visibleActiveTasks.length === 0 ? (
+                    <p className="py-2 text-sm text-muted-foreground/50">{query ? 'Nenhum processo ativo encontrado' : 'Nenhum processo ativo'}</p>
                   ) : (
                     <div className="space-y-1.5">
-                      {activeTasks.map((task) => (
+                      {visibleActiveTasks.map((task) => (
                         <TaskItem
                           key={task.id}
                           task={task}
@@ -425,14 +453,59 @@ export function TaskModal({
                   )}
                 </div>
 
+                {/* Planejados permanecem pesquisáveis, mas fora da lista e dos indicadores ativos. */}
+                {plannedTasks.length > 0 && (!query || visiblePlannedTasks.length > 0) && (
+                  <section className="space-y-1.5">
+                    <button type="button" aria-expanded={plannedExpanded || Boolean(query)} disabled={Boolean(query)}
+                      onClick={() => setPlannedExpanded(value => !value)}
+                      className="flex w-full items-center justify-between border-t pt-2 text-left text-sm font-medium text-muted-foreground hover:text-foreground">
+                      <span>Planejados ({plannedTasks.length})</span>
+                      <ChevronDown className={cn('h-4 w-4 transition-transform', (plannedExpanded || query) && 'rotate-180')} aria-hidden />
+                    </button>
+                    {(plannedExpanded || query) && <div className="space-y-1.5">
+                      {visiblePlannedTasks.map((task) => (
+                        <TaskItem
+                          key={task.id}
+                          task={task}
+                          isEditing={editingTaskId === task.id}
+                          editingTitle={editingTitle}
+                          setEditingTitle={setEditingTitle}
+                          onToggle={() => onToggleComplete(task.id)}
+                          onStartEdit={() => handleStartEdit(task)}
+                          onSaveEdit={() => handleSaveEdit(task.id)}
+                          onCancelEdit={() => setEditingTaskId(null)}
+                          onAssigneeChange={(a) => handleAssigneeChange(task.id, a)}
+                          onWeightChange={(weight) => handleWeightChange(task.id, weight)}
+                          onModalityChange={(modality) => handleModalityChange(task.id, modality)}
+                          onDueDateChange={(dueDate) => handleDueDateChange(task.id, dueDate)}
+                          onLinkChange={(externalUrl) => onUpdateTask(task.id, { external_url: externalUrl || null })}
+                          onScheduleChange={(date) => onUpdateTask(task.id, { scheduled_for: date })}
+                          onDelete={() => onDeleteTask(task.id)}
+                          subtasks={tasks.filter((item) => item.parent_task_id === task.id)}
+                          onAddSubtask={(draft) => handleAddSubtask(task, draft)}
+                          onToggleSubtask={(subtaskId) => onToggleComplete(subtaskId)}
+                          onUpdateSubtask={(subtaskId, data) => onUpdateTask(subtaskId, data)}
+                          onDeleteSubtask={(subtaskId) => onDeleteTask(subtaskId)}
+                          progress={getTaskProgress(task.id, tasks)}
+                          collaborators={collaborators}
+                          collaboratorColorMap={collaboratorColorMap}
+                        />
+                      ))}
+                    </div>}
+                  </section>
+                )}
+
                 {/* Processos concluídos */}
-                {completedTasks.length > 0 && (
+                {completedTasks.length > 0 && (!query || visibleCompletedTasks.length > 0) && (
                   <div className="space-y-1.5">
-                    <h4 className="text-sm font-medium text-muted-foreground">
-                      Concluídos ({completedTasks.length})
-                    </h4>
-                    <div className="space-y-1 opacity-70">
-                      {completedTasks.map((task) => (
+                    <button type="button" aria-expanded={completedExpanded || Boolean(query)} disabled={Boolean(query)}
+                      onClick={() => setCompletedExpanded(value => !value)}
+                      className="flex w-full items-center justify-between border-t pt-2 text-left text-sm font-medium text-muted-foreground hover:text-foreground">
+                      <span>Concluídos ({completedTasks.length})</span>
+                      <ChevronDown className={cn('h-4 w-4 transition-transform', (completedExpanded || query) && 'rotate-180')} aria-hidden />
+                    </button>
+                    {(completedExpanded || query) && <div className="space-y-1 opacity-70">
+                      {visibleCompletedTasks.map((task) => (
                         <TaskItem
                           key={task.id}
                           task={task}
@@ -460,7 +533,7 @@ export function TaskModal({
                           collaboratorColorMap={collaboratorColorMap}
                         />
                       ))}
-                    </div>
+                    </div>}
                   </div>
                 )}
               </>

@@ -11,6 +11,7 @@ import { useClients } from '@/contexts/ClientContext';
 import { useTasks } from '@/hooks/useTasks';
 import { useProcessComments } from '@/hooks/useProcessComments';
 import { isRecurringMother } from '@/lib/processRecurrence';
+import { isPlannedTask, processDayKey } from '@/lib/processModel';
 import { cn } from '@/lib/utils';
 
 type Section = 'todos' | 'planejados' | 'recorrentes';
@@ -58,17 +59,17 @@ export default function JackboxUnified() {
   );
 
   const metrics = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = processDayKey();
     const roots = externalTasks.filter(task => !task.parent_task_id);
     const open = roots.filter(task => !task.completed && task.status !== 'cancelada');
-    const active = open.filter(task => !task.scheduled_for || task.scheduled_for <= today);
+    const active = open.filter(task => !isPlannedTask(task, today));
     return {
       pending: active.length,
       completed: roots.filter(task => task.completed).length,
       clients: new Set(active.map(task => task.client_id)).size,
       unassigned: active.filter(task => task.assigned_to.length === 0).length,
       scheduled: open.length - active.length,
-      recurring: open.filter(isRecurringMother).length,
+      recurring: active.filter(isRecurringMother).length,
     };
   }, [externalTasks]);
 

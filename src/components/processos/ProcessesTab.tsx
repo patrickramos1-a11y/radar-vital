@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownWideNarrow, Check, Clock3, LayoutGrid, List, ListChecks, MessageSquarePlus, MessageSquareText, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from '@/components/icones';
 import type { Client } from '@/types/client';
 import type { Task } from '@/types/task';
-import { buildProcesses, compareProcesses, isProcessOpen, maximumWeightProcesses, processesForAssignee, type Process } from '@/lib/processModel';
+import { buildProcesses, compareProcesses, isPlannedProcess, isProcessOpen, maximumWeightProcesses, processesForAssignee, type Process } from '@/lib/processModel';
 import { DEFAULT_PROCESS_WEIGHT, MAXIMUM_PROCESS_WEIGHT, isMaximumWeight, type ProcessWeight } from '@/lib/processWeight';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,8 +60,8 @@ function ProcessRow({ process, client, tasks, rowIndex, responsibleList, canPlan
   const [saving, setSaving] = useState(false);
   const open = isProcessOpen(process);
   const age = daysOpen(task);
-  const overdue = open && Boolean(process.dueDate && process.dueDate < today());
-  const scheduled = Boolean(process.scheduledFor && process.scheduledFor > today());
+  const scheduled = isPlannedProcess(process, today());
+  const overdue = open && !scheduled && Boolean(process.dueDate && process.dueDate < today());
   const visual = weightVisual(process.weight);
   const doneSteps = process.steps.filter(step => step.completed).length;
   const participants = [...new Set(process.descendants
@@ -207,10 +207,10 @@ export function ProcessesTab({ collaborator, color, isTeamView, tasks, clients, 
     const byPerson = collaboratorFilter === 'all' || initialClientId
       ? allProcesses
       : processesForAssignee(allProcesses, collaboratorFilter);
-    const isPlanned = (process: Process) => Boolean(process.scheduledFor && process.scheduledFor > today());
+    const day = today();
     const visible = byPerson.filter(process =>
       (showCompleted || isProcessOpen(process))
-      && (section === 'planned' ? isPlanned(process) : section === 'recurring' ? process.isRecurring : (showPlanned || !isPlanned(process)))
+      && (section === 'planned' ? isPlannedProcess(process, day) : section === 'recurring' ? process.isRecurring : (showPlanned || Boolean(query) || !isPlannedProcess(process, day)))
       && (clientFilter === 'all' || process.clientId === clientFilter)
       && (!query || `${process.title} ${process.description || ''} ${clientById.get(process.clientId)?.name || ''}`.toLocaleLowerCase('pt-BR').includes(query)));
     const base = view === 'panel' ? maximumWeightProcesses(visible) : visible;

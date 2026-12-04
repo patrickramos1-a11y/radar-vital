@@ -118,6 +118,15 @@ describe('ProcessesTab', () => {
     expect(screen.getByText('Planejado')).toBeInTheDocument();
   });
 
+  it('finds a planned process by search without adding it to the Máxima panel', () => {
+    renderTab({ tasks: [task('Planejado consultável', { weight: 5, scheduled_for: '2099-12-31' })] });
+    expect(screen.queryByText('Planejado consultável')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Buscar processo ou cliente'), { target: { value: 'consultável' } });
+    expect(screen.getByText('Planejado consultável')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Painel' }));
+    expect(screen.queryByText('Planejado consultável')).not.toBeInTheDocument();
+  });
+
   it('shows only open Máxima processes on the panel', () => {
     renderTab({ tasks: [task('Máxima aberta', { weight: 5 }), task('Peso normal', { weight: 2 }), task('Máxima concluída', { weight: 5, completed: true, status: 'concluida' })] });
 

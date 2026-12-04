@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '@/types/task';
-import { buildProcesses, compareProcesses, maximumWeightProcesses, processesForAssignee } from './processModel';
+import { buildProcesses, compareProcesses, isPlannedProcess, isTaskActiveNow, maximumWeightProcesses, processesForAssignee } from './processModel';
 import { normalizeProcessWeight, urgencyForWeight, weightForUrgency } from './processWeight';
 
 const task = (id: string, overrides: Partial<Task> = {}) => ({
@@ -62,6 +62,22 @@ describe('processos v2', () => {
       task('normal', { weight: 3 }),
     ]);
     expect(maximumWeightProcesses(processes).map(process => process.id)).toEqual(['soon', 'late']);
+  });
+
+  it('keeps future planned processes and their steps out of active indicators until their start day', () => {
+    const tasks = [
+      task('active', { weight: 5 }),
+      task('planned', { weight: 5, scheduled_for: '2026-12-10' }),
+      task('planned-step', { parent_task_id: 'planned' }),
+      task('starts-today', { scheduled_for: '2026-12-04' }),
+    ];
+    const byId = new Map(tasks.map(item => [item.id, item]));
+    const processes = buildProcesses(tasks);
+    expect(isPlannedProcess(processes[1], '2026-12-04')).toBe(true);
+    expect(tasks.filter(item => isTaskActiveNow(item, byId, '2026-12-04')).map(item => item.id))
+      .toEqual(['active', 'starts-today']);
+    expect(maximumWeightProcesses(processes, '2026-12-04').map(process => process.id)).toEqual(['active']);
+    expect(isTaskActiveNow(tasks[1], byId, '2026-12-10')).toBe(true);
   });
 
   it('sorts by weight, then due date, then age', () => {
