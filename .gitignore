@@ -23,3 +23,10 @@ dist-ssr
 *.sln
 *.sw?
 .vercel
+
+# Cloudflare (dados exportados do Supabase e estado local do wrangler: nunca no Git)
+cloudflare/export/
+cloudflare/.wrangler/
+.wrangler/
+cloudflare/.wrangler-seed.sql
+cloudflare/.dev.vars

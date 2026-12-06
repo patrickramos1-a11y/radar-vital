@@ -10,7 +10,10 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:cloudflare": "vite build --mode cloudflare",
+    "test:cloudflare": "node --test cloudflare/tests/",
+    "d1:generate": "node cloudflare/tools/generate-d1.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

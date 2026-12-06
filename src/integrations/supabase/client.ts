@@ -2,7 +2,11 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+// Na Cloudflare a API fica no mesmo endereço do app: VITE_SUPABASE_URL=same-origin
+// (veja .env.cloudflare). Fora disso, continua apontando para o Supabase.
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL === 'same-origin'
+  ? window.location.origin
+  : import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 // Import the supabase client like this:

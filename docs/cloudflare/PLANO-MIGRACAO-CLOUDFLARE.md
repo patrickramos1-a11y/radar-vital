@@ -1,0 +1,127 @@
+# Plano: Radar Vital sai do Supabase e vai para a Cloudflare
+
+Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y/ramos-financeiro-2026`, pasta `cloudflare/`), no ar desde 19/11/2026.
+
+## Andamento
+
+| Onda | Situação |
+|---|---|
+| 0 — Pasta limpa | **Feita em 06/12**: worktree `radar-vital-cloudflare`, branch `cloudflare/migracao`, a partir da `main` (e1d5999) |
+| 1 — Base copiada | **Feita em 06/12**: kit do Financeiro em `cloudflare/` (limpo do que era só do Financeiro), D1 `radar-vital-prod`, R2 `radar-vital-fotos`, Worker de ensaio https://radar-vital.patrickramos1-a11y.workers.dev (abre a tela de PIN, banco vazio, acesso fechado) |
+| 2 — Esquema | Próxima |
+
+## Decisões do Patrick (06/12)
+
+- Workers Paid (US$ 5/mês) **já assinado**.
+- Telas que hoje atualizam sozinhas: atualização a cada 15–30 s **serve**.
+- Deixar de usar o Lovable neste projeto: **sim**.
+- Acesso: continua **por PIN**, como hoje em radar-vital.vercel.app.
+
+## Retrato da `main` (06/12)
+
+A pasta local estava numa branch antiga, 324 commits atrás. O retrato abaixo vem da `main`:
+
+- **76 tabelas**, 205 funções e 61 gatilhos no SQL (`supabase/migrations`, com 106 arquivos, e `drizzle/migrations`, com 29).
+- **35 funções `rpc`** chamadas pelo app.
+- **53 arquivos** do app usam o Supabase.
+- **14 telas** com tempo real.
+- **Fotos:** bucket `collaborator-photos`.
+- **2 funções na nuvem:**
+  - `ramon-alerts`: integração do Ramon (ChatGPT) com token próprio.
+  - `mcp`: plugin do Lovable, que sai.
+- **1 função na Vercel:** `api/radar-team.ts`, para os alertas da equipe, com cookie seguro.
+
+### Como o PIN funciona hoje
+
+1. A pessoa escolhe o perfil e digita o PIN (de 4 a 8 números).
+2. O app chama `radar_team_pin_enter`.
+3. O banco confere o PIN, que fica guardado só como embaralhamento bcrypt na tabela privada `radar_team_private.pin_accounts`.
+4. Se estiver certo, o banco cria uma sessão (o token fica guardado no navegador, com o nome `radar_pin_session`).
+5. Depois de 5 erros, o perfil fica bloqueado por 15 minutos.
+6. O primeiro acesso cadastra o PIN.
+7. O gestor pode zerar o PIN de alguém (`radar_team_pin_reset`).
+
+### Como o PIN fica na Cloudflare
+
+Mesma tela e mesmas regras. As funções `radar_team_*` passam para o Worker, que usa bcrypt (biblioteca em JavaScript puro).
+
+**Ninguém precisa recriar o PIN.** A tabela privada não sai pelo export comum, então seguimos a saída do Financeiro:
+- No primeiro acesso depois da virada, o Worker confere o PIN digitado uma vez no Supabase.
+- Se estiver certo, o Worker grava o embaralhamento no D1.
+- Depois de alguns dias, essa ponte é desligada (variáveis `LEGACY_SUPABASE_*`).
+- Quem não entrar nesse período tem o PIN zerado pelo gestor, como já acontece hoje.
+
+## O que aprendemos com o Financeiro
+
+**1. O app quase não muda.** O Financeiro não reescreveu as telas. O Worker responde **no mesmo formato do Supabase** (`/rest/v1`, `/auth/v1`), e o `supabase-js` continua no app. A única troca no código das telas foi o endereço, em `src/integrations/supabase/client.ts`:
+
+```ts
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL === 'same-origin'
+  ? window.location.origin
+  : import.meta.env.VITE_SUPABASE_URL;
+```
+
+Para o Radar, isso significa que os **53 arquivos que usam o Supabase ficam como estão**. Era a parte mais cara da versão 1 deste plano, e sai da lista.
+
+**2. O esquema do banco é gerado, não digitado.** `replay-postgres-schema.mjs` roda todas as migrações num Postgres local (PGlite) e tira um retrato. `generate-d1.mjs` transforma esse retrato nas tabelas do D1 e no manifesto que o Worker usa.
+
+**3. As regras de negócio são provadas iguais.** O teste de equivalência roda o mesmo roteiro (50+ operações) no Postgres original e no Worker + D1, e compara o resultado, as mensagens de erro e o estado final. Isso dá segurança para as estrelas e a tesouraria.
+
+**4. A cópia dos dados tem ferramentas prontas.**
+- `export-supabase.mjs`: só lê do Supabase.
+- `import-d1.mjs sql` e `import-d1.mjs verify`: carregam no D1 e conferem contagem e "impressão digital" de cada tabela.
+- `sync-d1.mjs`: na virada, copia só as diferenças.
+
+**5. A publicação já está resolvida.**
+- O Worker serve o app e a API, com `run_worker_first` só para as rotas de API.
+- A Vercel só repassa (`vercel.json` com rewrites e a pasta `vercel-proxy/`, sem build).
+- Publicar = `npm run build:cloudflare` + `wrangler deploy`. Um push sozinho não atualiza nada.
+
+**6. Os tropeços do Financeiro, para não repetir.**
+- **Índices desde o primeiro dia.** Em 26/11 o Financeiro sozinho leu 3,5 mi de linhas por dia, varrendo tabela inteira, e derrubou todos os sistemas da conta.
+- **A migração do D1 só vale quando aplicada no banco remoto.** Conferir com `SELECT * FROM d1_migrations` e `EXPLAIN QUERY PLAN`, não só com `migrations list`.
+- **Nunca usar `import-d1 --reset` em produção.**
+- **Não editar uma migração D1 já aplicada.** Sempre criar uma nova `000N_*.sql`.
+- **Publicar de uma pasta limpa** (worktree), porque outras conversas usam a mesma pasta.
+
+## O que o Radar tem e o Financeiro não tinha
+
+| Peça | Como resolver |
+|---|---|
+| Tempo real em 14 telas (`supabase.channel(...)`) | Uma "imitação" do `channel` no `client.ts`: em vez de escutar o banco, chama o mesmo aviso a cada 30 s, só com a aba visível, e ao voltar para a aba. **Os 14 arquivos não mudam.** |
+| Fotos (`storage.from('collaborator-photos')`: upload e link assinado) | Rota `/storage/v1` no Worker gravando no **R2**. Copiar as fotos atuais. |
+| Acesso por PIN (funções `radar_team_*`, bcrypt, sessão com token) | Funções no Worker e ponte de primeiro acesso (seção acima). |
+| `api/radar-team.ts` (alertas da equipe, com cookie) | Vira rota do próprio Worker, com o mesmo cookie `__Host-radar-team`. |
+| `ramon-alerts` (Ramon/ChatGPT) | Rota `/functions/v1/ramon-alerts` no Worker, com o mesmo token. Trocar o endereço no Ramon na virada. |
+| 35 funções `rpc` (PIN, estrelas, tesouraria, desafios, auditorias, oportunidades, notas) | Traduzir em `worker/rpc.js`, no mesmo padrão do Financeiro, com teste de equivalência. **É o grosso do trabalho.** |
+| Migrações incompletas no repo | Antes de gerar o esquema, conferir o retrato contra o banco real. O Supabase publica a lista de tabelas e colunas em `/rest/v1/` com a chave pública, e a contagem por tabela vem do export. |
+
+## O que reaproveitar do Financeiro
+
+| Arquivo | Uso no Radar |
+|---|---|
+| `worker/index.js`, `core.js`, `rest.js` | Copiar quase igual (`rest.js` tem 7 trechos do Financeiro para limpar) |
+| `worker/auth.js` | Bloqueio após 5 erros e ponte `LEGACY_SUPABASE_*`; o login por senha vira login por PIN |
+| `worker/access.js` | Regras de acesso do Radar |
+| `worker/rpc.js` | Só o padrão; as 35 funções são do Radar |
+| `tools/replay-postgres-schema.mjs`, `postgres-replay.mjs`, `sync-d1.mjs` | Copiar igual |
+| `tools/generate-d1.mjs`, `export-supabase.mjs`, `import-d1.mjs` | Copiar e limpar os nomes do Financeiro |
+| `tests/` (equivalência, `d1-sqlite.mjs`, `fixture.mjs`) | Copiar a base; o roteiro é do Radar |
+| `wrangler.jsonc`, `vercel.json`, `vercel-proxy/`, `.env.cloudflare`, `build:cloudflare` | Copiar e trocar os nomes |
+
+O Radar ganha uma cópia própria desses arquivos, sem ligação com o repo do Financeiro.
+
+## Etapas
+
+0. **Pasta limpa** — trabalhar num worktree novo a partir da `main` (`radar-vital-cloudflare`). A pasta principal está numa branch antiga e é usada por outras conversas.
+1. **Base copiada** — pasta `cloudflare/` com Worker, ferramentas e testes do Financeiro, limpos para o Radar. Criar o D1 `radar-vital-prod`, o R2 e o Worker `radar-vital`.
+2. **Esquema** — retrato das migrações (`supabase/` + o que faltar), conferido contra o banco real, e geração das tabelas D1 **com índices** para as consultas das telas.
+3. **API genérica** — `rest.js` respondendo às 76 tabelas. Teste: abrir cada tela contra o Worker local com dados de exemplo.
+4. **Tempo real e fotos** — imitação do `channel` (30 s) e rota de storage no R2.
+5. **Regras de negócio** — as 35 funções em `rpc.js` e os gatilhos, com o teste de equivalência Postgres × D1. Começar pelo PIN, depois estrelas e tesouraria.
+6. **Dados** — export → import → verify num D1 de ensaio, mais a cópia das fotos.
+7. **Ensaio** — Worker de ensaio com os dados reais; o Patrick usa e aprova.
+8. **Virada** — `sync-d1` (só diferenças), a Vercel passa a repassar para o Worker, conferência no site oficial.
+9. **Desligar** — depois de alguns dias, pausar o Supabase e tirar o Lovable do caminho (`.lovable`, plugin MCP).
+
+As etapas 3, 4 e 5 andam em paralelo depois da etapa 2. O site atual continua no ar, sem mudança, até a etapa 8, como pede o AGENTS.md (uma publicação só).
