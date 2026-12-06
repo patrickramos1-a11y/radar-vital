@@ -1,16 +1,11 @@
 {
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-store, no-cache, must-revalidate, max-age=0"
-        }
-      ]
-    }
-  ],
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo 'Sem instalação: a Vercel só repassa para o Worker da Cloudflare'",
+  "buildCommand": "echo 'Sem build: o app é servido pelo Worker radar-vital na Cloudflare'",
+  "outputDirectory": "vercel-proxy",
   "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/", "destination": "https://radar-vital.patrickramos1-a11y.workers.dev/" },
+    { "source": "/:path*", "destination": "https://radar-vital.patrickramos1-a11y.workers.dev/:path*" }
   ]
 }
