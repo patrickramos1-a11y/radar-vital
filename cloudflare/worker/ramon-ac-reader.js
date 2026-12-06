@@ -2,7 +2,8 @@
  * Adaptador privado do Painel AC. O router e o verificador OAuth de produção
  * ainda não estão ligados; não expor esta função pela API anon.
  * validateBearer deve verificar assinatura/introspecção e OAuth client antes de
- * devolver claims com executor derivado do cliente OAuth, nunca da entrada.
+ * devolver claims cujo executor vem da concessão da identidade (issuer +
+ * subject) verificada para esse contexto, nunca só do client_id nem da entrada.
  */
 export class RamonAccessError extends Error {
   constructor(status, code) {
