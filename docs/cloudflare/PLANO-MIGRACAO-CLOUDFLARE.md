@@ -13,7 +13,18 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 | 4 — Tempo real e fotos | **Feita em 06/12**: avisos de mudança no D1 (`0003_changes.sql`, conferido em `d1_migrations`), imitação do `supabase.channel` (20 s), arquivos no R2 (`worker/storage.js`); Worker de ensaio republicado |
 | 5 — Funções e gatilhos | **Feita em 06/12**: 45 funções no Worker (mais 9 que seguem recusadas à chave pública, como hoje) (`worker/rpc-*.js`), 23 gatilhos no D1 (`0004_triggers.sql`, conferido em `d1_migrations`), cada uma comparada com o Postgres original (17 testes); Worker de ensaio republicado |
 | 6 — Dados e arquivos | **Feita em 06/12**: 6.272 linhas de 57 tabelas no D1 `radar-vital-prod`, conferidas uma a uma (contagem e impressão digital) e as 6 visões iguais às do Supabase (saldos de estrelas inclusive); 64 arquivos no R2 com os links trocados; ponte do PIN no Worker (20 testes); Worker de ensaio republicado |
-| 7 — Ensaio | **Pronta para o Patrick em 06/12**: Worker de ensaio conferido (dados, rotas, regras de acesso, tela de PIN com os perfis reais); falta o Patrick usar e aprovar pelo roteiro abaixo |
+| 7 — Ensaio | **Aprovada em 06/12**: o Patrick entrou com o PIN no Worker de ensaio e disse "pode virar" |
+| 8 — Virada | **Feita em 06/12 (~20h45 UTC)**: tabelas privadas copiadas pelo SQL Editor (Lovable), exportação final + `copy-files` + `sync-d1` (só os 64 links de arquivos mudaram; conferido tabela por tabela), PR #13 mesclado na `main`; radar-vital.vercel.app agora só repassa para o Worker. Conferido: tela de PIN com os perfis reais, todas as chamadas no próprio endereço, console sem erro |
+| 9 — Desligar | Depois de alguns dias. **Antes de pausar o Supabase, cada pessoa precisa entrar uma vez** (ponte do PIN; veja abaixo) |
+
+### Virada (onda 8) — o que ficou de fora e o que fazer
+
+- **PINs:** o Lovable escondeu os hashes na exportação (`[OCULTO POR SEGURANÇA]`), então as contas de PIN não foram copiadas. Cada pessoa entra uma vez com o PIN de sempre e a ponte grava no D1. Contas no Supabase: 5 colaboradores; no D1, já entrou 1. Quem não entrar antes de pausar o Supabase precisa de PIN zerado pelo admin.
+- **Ramon:** nunca gravou alerta (`client_alerts` vazio, `last_used_at` nulo). A Ação do ChatGPT passa a usar `https://radar-vital.vercel.app/functions/v1/ramon-alerts` com o token novo (`cloudflare/export/ramon-token.txt`).
+- **Conector OAuth do Ramon:** há uma autorização (30/11), nunca usada. Continua no Supabase (função `mcp`) e o que gravar iria para lá, não para o D1: não usar; decidir antes da onda 9 se vale refazer no Worker.
+- **Abas antigas abertas** antes da virada ainda falam com o Supabase até recarregar.
+- **Corrigido na virada:** `sync-d1.mjs` agora reaplica os links do R2 (`files-map.json`), cria contas citadas em `auth_users` e ignora as visões.
+- **Desfazer, se preciso:** reverter o merge do PR #13 na `main` (a Vercel volta a montar o app com o Supabase); o que foi gravado no D1 depois disso teria de ser copiado de volta à mão.
 
 ### Onda 7 — roteiro do ensaio (para o Patrick)
 
