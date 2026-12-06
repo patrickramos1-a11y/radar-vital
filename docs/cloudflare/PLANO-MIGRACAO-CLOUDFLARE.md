@@ -12,7 +12,8 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 | 3 — API genérica | **Feita em 06/12**: regras de acesso iguais às do Supabase, 6 visões no D1 (`0002_views.sql`, conferido em `d1_migrations`), testes das consultas das telas; Worker de ensaio republicado |
 | 4 — Tempo real e fotos | **Feita em 06/12**: avisos de mudança no D1 (`0003_changes.sql`, conferido em `d1_migrations`), imitação do `supabase.channel` (20 s), arquivos no R2 (`worker/storage.js`); Worker de ensaio republicado |
 | 5 — Funções e gatilhos | **Feita em 06/12**: 45 funções no Worker (mais 9 que seguem recusadas à chave pública, como hoje) (`worker/rpc-*.js`), 23 gatilhos no D1 (`0004_triggers.sql`, conferido em `d1_migrations`), cada uma comparada com o Postgres original (17 testes); Worker de ensaio republicado |
-| 6 — Dados e arquivos | Próxima |
+| 6 — Dados e arquivos | **Feita em 06/12**: 6.272 linhas de 57 tabelas no D1 `radar-vital-prod`, conferidas uma a uma (contagem e impressão digital) e as 6 visões iguais às do Supabase (saldos de estrelas inclusive); 64 arquivos no R2 com os links trocados; ponte do PIN no Worker (20 testes); Worker de ensaio republicado |
+| 7 — Ensaio | Próxima |
 
 ### O que a onda 2 descobriu
 
@@ -74,6 +75,21 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
   - Funções que ninguém chama (`has_role`, `is_auth_enforced`, `cleanup_old_activity_logs`, `clear_challenge_completion_conditions`, `set_challenge_completion_mode`, a `update_audit_client_item` antiga, `refresh_client_priority_star`, `recalculate_pending_ciencia`, `task_*_for_*`) não foram traduzidas.
   - As funções do Ramon por OAuth continuam recusadas para a chave pública, como hoje; o caminho próprio delas segue pendente para antes da virada.
   - Na virada, atualizar o `package-lock.json` (a dependência nova `bcryptjs` entrou pelo bun).
+
+### O que a onda 6 fez e descobriu
+
+- **Como copiar de novo (na virada):**
+  1. `node cloudflare/tools/export-supabase.mjs` → pasta em `cloudflare/export/` (fora do git);
+  2. `node cloudflare/tools/copy-files.mjs <pasta>` → manda fotos, logos e o PDF para o R2 e grava os links novos em `files-map.json`;
+  3. `node cloudflare/tools/import-d1.mjs sql <pasta>` → `import.sql`; carregar com `wrangler d1 execute radar-vital-prod --remote --file …` (só com o D1 vazio; se falhar, o D1 volta como estava);
+  4. `node cloudflare/tools/import-d1.mjs verify <pasta> --remote` → confere tabela por tabela.
+- **Arquivos.** 9 fotos de colaboradores, 6 logos que eram fotos do Storage, 39 logos que estavam *dentro* do banco como texto (`data:image…`, até 2,1 MB cada — passa do máximo de um valor no D1) e o PDF importado. Todos foram para o R2 (`collaborator-photos/client-logos/{id}` para os logos embutidos) com link assinado por 5 anos, como o app já faz com as fotos. O PDF agora abre (antes o link era público numa pasta privada).
+- **Achado — trava do Plano Mestre:** a tradução da regra do documento (`payload->>'version' = '1'`) comparava número com texto no SQLite e recusaria **todo** documento do Plano Mestre. Corrigido no gerador (`->>` agora vira texto) e no D1 pela migração `0005_master_plan_document_check.sql`, que recria só essa tabela.
+- **Achado — contas antigas de login:** comentários, colaboradores e perfis apontam para `auth.users`, que a chave pública não lê. Como o Radar entra por PIN, a carga cria uma conta vazia por id citado (`legado-{id}@radar.invalid`), só para as ligações fecharem.
+- **Ordem da carga:** linhas que citam outra da mesma tabela (estorno de estrelas, resposta de comentário, subtarefa) entram depois da citada; adiar não servia porque o estorno exige a ligação preenchida.
+- **Ponte do PIN pronta** (`legacyEnter` em `worker/rpc-pin.js`, `tests/pin-bridge.test.mjs`): quem não tem conta de PIN no D1 tem o PIN conferido uma vez no Supabase; se ele aceitar, o mesmo PIN vira hash no D1. Supabase sem resposta → acesso negado, nunca "primeiro acesso". Variáveis `LEGACY_SUPABASE_URL/KEY` já configuradas no Worker de ensaio. Não foi testada com PIN real (erro lá contaria tentativa de alguém).
+- **Ficou de fora da cópia (a chave pública não lê):** PINs e sessões (resolvido pela ponte), alertas privados do Ramon (`radar_team_private_*`: alertas, administradores, acessos), integrações e OAuth do Ramon, e tabelas pessoais do Plano Mestre escondidas pela RLS (`system_settings`, `user_roles` e afins vieram vazias). Para copiar essas, seria preciso uma chave de serviço do Supabase, só para uma leitura.
+- **Cuidado para depois:** o app grava logo de cliente como texto no banco; logo acima de ~2 MB não cabe no D1. Vale trocar o envio de logo para o R2 (como as fotos).
 
 
 - Workers Paid (US$ 5/mês) **já assinado**.

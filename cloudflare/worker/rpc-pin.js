@@ -35,9 +35,38 @@ const isAlertAdmin = async (ctx, id) => Boolean(await ctx.first(`SELECT 1 AS ok 
 // PIN fraco: todos os dígitos iguais ou sequência crescente/decrescente.
 const weakPin = (pin) => /^(\d)\1+$/.test(pin) || '01234567890123456789'.includes(pin) || '98765432109876543210'.includes(pin);
 
+// Ponte da virada (onda 6): os PINs ficam no Supabase antigo (esquema privado, fora da cópia).
+// Quem ainda não tem conta de PIN no D1 tem o PIN conferido uma vez lá; se o Supabase aceitar,
+// o mesmo PIN vira hash bcrypt aqui e o login segue normal. Sem resposta, nega: nunca vira
+// "primeiro acesso" (seria cadastrar PIN novo para qualquer um). Conta zerada pelo admin já existe
+// no D1, então cadastra PIN novo sem passar aqui. Desligar: apagar LEGACY_SUPABASE_URL/KEY.
+async function legacyEnter(ctx, collaborator, pin) {
+  const { LEGACY_SUPABASE_URL: base, LEGACY_SUPABASE_KEY: key } = ctx.env;
+  const call = (fn, body) => fetch(`${base.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, {
+    method: 'POST', headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  let answer;
+  try {
+    const response = await call('radar_team_pin_enter', { p_collaborator: collaborator, p_pin: pin });
+    if (!response.ok) return { ok: false };
+    answer = await response.json();
+  } catch {
+    return { ok: false };
+  }
+  if (!answer?.ok) return { ok: false, ...('blocked' in (answer ?? {}) ? { blocked: answer.blocked } : {}), ...(answer?.weak ? { weak: true } : {}) };
+  if (answer.token) await call('radar_team_pin_exit', { p_token: answer.token }).catch(() => {}); // não deixa sessão aberta lá
+  await ctx.run(`INSERT INTO ${P}pin_accounts (collaborator_id, pin_hash) VALUES (?, ?) ON CONFLICT (collaborator_id) DO NOTHING`, collaborator, await bcrypt.hash(pin, 10));
+  return null;
+}
+
 async function pinEnter(ctx, { p_collaborator, p_pin, p_code = null }) {
   if (p_pin == null || !/^[0-9]{4,8}$/.test(p_pin) || p_code != null) return { ok: false };
   if (!(await ctx.first('SELECT 1 AS ok FROM collaborators WHERE id = ? AND is_active = 1', p_collaborator))) return { ok: false };
+  if (ctx.env?.LEGACY_SUPABASE_URL && ctx.env?.LEGACY_SUPABASE_KEY
+    && !(await ctx.first(`SELECT 1 AS ok FROM ${P}pin_accounts WHERE collaborator_id = ?`, p_collaborator))) {
+    const refused = await legacyEnter(ctx, p_collaborator, p_pin);
+    if (refused) return refused;
+  }
   await ctx.run(`INSERT INTO ${P}pin_accounts (collaborator_id) VALUES (?) ON CONFLICT (collaborator_id) DO NOTHING`, p_collaborator);
   const account = await ctx.first(`SELECT * FROM ${P}pin_accounts WHERE collaborator_id = ?`, p_collaborator);
   const now = Date.now();

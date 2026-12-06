@@ -72,7 +72,8 @@ function translateExpr(expr) {
       (_, column, op, castList, list) => `(${column} ${op === '= ANY' ? 'IN' : 'NOT IN'} (${castList ?? list}))`)
     // JSON: jsonb_typeof → json_type, ->> → json_extract, octet_length(x::text) → bytes do texto.
     .replace(/\bjsonb_typeof\(/g, 'json_type(')
-    .replace(/\((\w+) ->> '(\w+)'::text\)/g, (_, column, key) => `json_extract(${column}, '$.${key}')`)
+    // ->> do Postgres devolve texto; json_extract devolve número em {"version":1}, e 1 = '1' é falso no SQLite.
+    .replace(/\((\w+) ->> '(\w+)'::text\)/g, (_, column, key) => `CAST(json_extract(${column}, '$.${key}') AS TEXT)`)
     .replace(/\boctet_length\(\((\w+)\)::text\)/g, (_, column) => `length(CAST(${column} AS BLOB))`)
     // Texto e listas (listas são JSON no D1; o índice do Postgres começa em 1, o do JSON em 0).
     .replace(/\bTRIM\(BOTH FROM /g, 'trim(')

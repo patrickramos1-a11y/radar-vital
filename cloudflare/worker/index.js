@@ -46,7 +46,7 @@ export default {
         return withHeaders(await handleStorage(request, env, url));
       }
       if (path.startsWith('/rest/v1/')) {
-        const ctx = makeContext(env.DB, { userId: null });
+        const ctx = Object.assign(makeContext(env.DB, { userId: null }), { env });
         const restPath = decodeURIComponent(path.slice('/rest/v1/'.length));
         return withHeaders(await handleRest(ctx, request, restPath), { 'Cache-Control': 'no-store' });
       }

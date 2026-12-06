@@ -468,7 +468,7 @@ CREATE TABLE "master_plan_capability_library" (
   "criteria" TEXT NOT NULL,
   "source_sha256" TEXT NOT NULL,
   "created_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '+00:00'),
-  CHECK (((json_type(payload) = 'object') AND (json_extract(payload, '$.code') = code))),
+  CHECK (((json_type(payload) = 'object') AND (CAST(json_extract(payload, '$.code') AS TEXT) = code))),
   CHECK ((json_type(criteria) = 'array')),
   PRIMARY KEY ("code")
 );
@@ -512,7 +512,7 @@ CREATE TABLE "master_plan_documents" (
   "payload" TEXT NOT NULL,
   "updated_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '+00:00'),
   CHECK ((document_key = 'universo-ramos')),
-  CHECK (((json_type(payload) = 'object') AND (json_extract(payload, '$.version') = '1') AND (length(CAST(payload AS BLOB)) <= 2000000))),
+  CHECK (((json_type(payload) = 'object') AND (CAST(json_extract(payload, '$.version') AS TEXT) = '1') AND (length(CAST(payload AS BLOB)) <= 2000000))),
   PRIMARY KEY ("document_key"),
   CHECK ((revision >= 0))
 );
@@ -646,7 +646,7 @@ CREATE TABLE "master_plan_responsibility_library" (
   "payload" TEXT NOT NULL,
   "source_sha256" TEXT NOT NULL,
   "created_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now') || '+00:00'),
-  CHECK (((json_type(payload) = 'object') AND (json_extract(payload, '$.sourceId') = source_id))),
+  CHECK (((json_type(payload) = 'object') AND (CAST(json_extract(payload, '$.sourceId') AS TEXT) = source_id))),
   PRIMARY KEY ("source_id")
 );
 
