@@ -1,7 +1,21 @@
-// Funções do Radar (as 35 chamadas por supabase.rpc), traduzidas do plpgsql para o Worker.
+// Funções do Radar (as chamadas por supabase.rpc), traduzidas do plpgsql para o Worker.
 // Padrão: ramos-financeiro-2026/cloudflare/worker/rpc.js — cada função recebe (ctx, args),
-// usa ctx.all/first/stmt e devolve o mesmo que a função do Postgres. Entram na onda 5,
-// começando pelo PIN (radar_team_*), cada uma com o passo no teste de equivalência.
-export const RPC = {};
-// Funções que respondem sem sessão (ex.: entrar com PIN).
-export const PUBLIC_RPC = new Set();
+// usa ctx.all/first/run/stmt (+ ctx.db.batch para gravar junto) e devolve o mesmo que a
+// função do Postgres. Conferidas nos testes parity-*.test.mjs contra o Postgres.
+import { PgError } from './core.js';
+import { PIN_RPC } from './rpc-pin.js';
+
+// Funções que o papel anon NÃO pode executar no Supabase: mesma recusa aqui.
+const NO_ANON = [
+  'master_plan_request_responsibility', 'master_plan_review_responsibility_claim',
+  'ramon_lookup_clients', 'ramon_upsert_alert', 'ramon_oauth_bind', 'ramon_oauth_lookup_clients',
+  'ramon_oauth_revoke', 'ramon_oauth_status', 'ramon_oauth_upsert_alert',
+];
+const forbidden = (name) => async () => { throw new PgError(401, '42501', `permission denied for function ${name}`); };
+
+export const RPC = {
+  ...PIN_RPC,
+  ...Object.fromEntries(NO_ANON.map((name) => [name, forbidden(name)])),
+};
+// O Radar não tem login do Supabase: tudo entra como anon, então toda função listada é pública.
+export const PUBLIC_RPC = new Set(Object.keys(RPC));
