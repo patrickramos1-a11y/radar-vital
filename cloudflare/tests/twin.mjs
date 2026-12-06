@@ -38,6 +38,9 @@ export async function twins() {
   const signatures = new Map(snapshot.functions.map((fn) => [fn.proname, fn.args]));
   const anonExec = new Set((await pg.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')`)).rows.map((row) => row.proname));
+  // Funções que devolvem uma linha inteira: vêm como objeto JSON (como na API).
+  const rowResult = new Set((await pg.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    join pg_type t on t.oid = p.prorettype where n.nspname = 'public' and t.typtype = 'c'`)).rows.map((row) => row.proname));
 
   // Mesmas linhas nos dois bancos (sem gatilhos, como uma carga de dados).
   async function seed(table, rows) {
@@ -61,7 +64,8 @@ export async function twins() {
     // Funções rodam como no Supabase pelo papel anon: sem EXECUTE, recusa; com, roda como dono.
     if (!anonExec.has(name)) return { ok: false, message: `permission denied for function ${name}` };
     try {
-      const { rows } = await pg.query(`select public.${name}(${names.map((arg, i) => `${arg} => $${i + 1}::${types[arg]}`).join(', ')}) as r`, params);
+      const callSql = `public.${name}(${names.map((arg, i) => `${arg} => $${i + 1}::${types[arg]}`).join(', ')})`;
+      const { rows } = await pg.query(`select ${rowResult.has(name) ? `to_jsonb(${callSql})` : callSql} as r`, params);
       const value = rows[0].r;
       return { ok: true, result: value === '' ? null : value };
     } catch (error) {
