@@ -13,7 +13,27 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 | 4 — Tempo real e fotos | **Feita em 06/12**: avisos de mudança no D1 (`0003_changes.sql`, conferido em `d1_migrations`), imitação do `supabase.channel` (20 s), arquivos no R2 (`worker/storage.js`); Worker de ensaio republicado |
 | 5 — Funções e gatilhos | **Feita em 06/12**: 45 funções no Worker (mais 9 que seguem recusadas à chave pública, como hoje) (`worker/rpc-*.js`), 23 gatilhos no D1 (`0004_triggers.sql`, conferido em `d1_migrations`), cada uma comparada com o Postgres original (17 testes); Worker de ensaio republicado |
 | 6 — Dados e arquivos | **Feita em 06/12**: 6.272 linhas de 57 tabelas no D1 `radar-vital-prod`, conferidas uma a uma (contagem e impressão digital) e as 6 visões iguais às do Supabase (saldos de estrelas inclusive); 64 arquivos no R2 com os links trocados; ponte do PIN no Worker (20 testes); Worker de ensaio republicado |
-| 7 — Ensaio | Próxima |
+| 7 — Ensaio | **Pronta para o Patrick em 06/12**: Worker de ensaio conferido (dados, rotas, regras de acesso, tela de PIN com os perfis reais); falta o Patrick usar e aprovar pelo roteiro abaixo |
+
+### Onda 7 — roteiro do ensaio (para o Patrick)
+
+Endereço: https://radar-vital.patrickramos1-a11y.workers.dev — dados reais copiados em 06/12 (até 05/12 16h).
+
+1. **Entrar com o seu PIN de sempre.** No primeiro acesso, o Worker confere o PIN uma vez no Supabase e guarda; depois não pergunta mais lá. PIN errado conta tentativa no Supabase também.
+2. **Abrir cada tela e comparar com o site oficial** (radar-vital.vercel.app): Dashboard, Avisos, Comentários, Relatórios PDF, Jackbox (e o unificado), Central de Entregas, Processos, Minhas Prioridades, Universo Ramos e Plano Mestre, Auditorias, Tesouro, Config e TV. Conferir números, fotos, logos e saldos de estrelas.
+3. **Gravar coisas de teste à vontade** (prioridade, comentário, estrela, auditoria). Tudo o que for gravado aqui é descartável: na virada, `sync-d1` apaga do D1 o que não existe no Supabase.
+4. **Atualização automática:** mudanças feitas em outra aba aparecem em até 20 s (não é instantâneo como hoje).
+5. **Vai aparecer vazio, e é esperado:** alertas privados do Ramon, integração Ramon (`/integracoes/ramon`) e registros pessoais do Plano Mestre que o Supabase esconde da chave pública.
+6. **Aprovar:** dizer "pode virar" (ou listar o que achou errado).
+
+**Conferido por Claude em 06/12 (sem PIN):** D1 com as 5 migrações e os dados (1.032 tarefas, 99 clientes, 11 colaboradores); Worker publicado depois do último commit; rotas `/`, `/rest/v1`, `/_changes`, `/auth/v1` respondendo; tabelas privadas e de PIN fechadas; tela de PIN com os 6 perfis e sem erro no console; testes automáticos (`npm run test:cloudflare`).
+
+**Achado:** o Worker responde `/rest/v1` mesmo sem a chave pública (o Supabase pede a chave). A chave já vai dentro do site, então a exposição prática é a mesma de hoje; entra junto com "exigir a sessão do PIN no Worker", depois da virada.
+
+**Pendências antes da onda 8 (virada):**
+- Caminho próprio para o login do Ramon por OAuth (hoje usa o login do Supabase).
+- Decidir se copia as tabelas que a chave pública não lê (alertas privados do Ramon, Plano Mestre pessoal) — exige uma chave de serviço do Supabase, só para leitura.
+- Atualizar o `package-lock.json` (`bcryptjs`).
 
 ### O que a onda 2 descobriu
 
