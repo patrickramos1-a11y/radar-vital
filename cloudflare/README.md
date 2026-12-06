@@ -17,15 +17,24 @@ um **Worker** serve o app e uma API no mesmo formato do Supabase (`/rest/v1`).
 | --- | --- |
 | `worker/index.js` | Rotas: `/rest/v1/*`, `/auth/v1/*` (sempre "sem usuário") e o app (arquivos de `dist/`) |
 | `worker/rest.js` | Tradutor das consultas do `supabase-js` para o D1 (copiado do Financeiro) |
-| `worker/access.js` | Regras de acesso (RLS). **Onda 1: tudo fechado** |
+| `worker/access.js` | Regras de acesso (o papel do RLS), lidas de `schema.generated.js` |
 | `worker/rpc.js` | As funções do Radar (`supabase.rpc`). Vazio até a onda 5 |
 | `worker/schema.generated.js` | Manifesto das tabelas (gerado — não editar à mão) |
 | `migrations/0001_schema.sql` | Tabelas e índices do D1 (gerado — não editar à mão) |
+| `migrations/0002_views.sql` | As 6 visões, traduzidas à mão do Postgres |
 | `schema/supabase-base.sql` | Tabelas que o Lovable criou fora das migrações |
 | `schema/postgres-schema.json` | Retrato do Postgres tirado das migrações |
 | `schema/untranslated.json` | Regras de validação sem tradução no SQLite (o Worker confere) |
 | `tools/` | Retrato do esquema, geração do D1, exportação, carga e sincronização |
 | `tests/d1-sqlite.mjs` | D1 de mentira (SQLite do Node) para os testes |
+| `tests/rest.test.mjs` | Consultas das telas e regras de acesso, pelo `supabase-js` |
+| `tests/views.test.mjs` | Visões do D1 = visões do Postgres (precisa de `PGLITE_MODULE`) |
+
+## Testes
+
+```bash
+PGLITE_MODULE="$PWD/node_modules/@electric-sql/pglite/dist/index.js" npm run test:cloudflare
+```
 
 ## Mudar ou regenerar o esquema
 

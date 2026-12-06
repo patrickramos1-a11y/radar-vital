@@ -9,7 +9,8 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 | 0 — Pasta limpa | **Feita em 06/12**: worktree `radar-vital-cloudflare`, branch `cloudflare/migracao`, a partir da `main` (e1d5999) |
 | 1 — Base copiada | **Feita em 06/12**: kit do Financeiro em `cloudflare/` (limpo do que era só do Financeiro), D1 `radar-vital-prod`, R2 `radar-vital-fotos`, Worker de ensaio https://radar-vital.patrickramos1-a11y.workers.dev (abre a tela de PIN, banco vazio, acesso fechado) |
 | 2 — Esquema | **Feita em 06/12**: 68 tabelas + 81 índices no D1 `radar-vital-prod` (conferido em `d1_migrations`); retrato confere com o banco real (veja abaixo) |
-| 3 — API genérica | Próxima |
+| 3 — API genérica | **Feita em 06/12**: regras de acesso iguais às do Supabase, 6 visões no D1 (`0002_views.sql`, conferido em `d1_migrations`), testes das consultas das telas; Worker de ensaio republicado |
+| 4 — Tempo real e fotos | Próxima |
 
 ### O que a onda 2 descobriu
 
@@ -33,6 +34,19 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
   - as **6 visões** (desempenho, saldos de estrelas, resumos) usam SQL do Postgres e entram na onda 3, como VIEW do SQLite ou consulta no Worker;
   - os **37 gatilhos** entram na onda 5;
   - o **login do Ramon por OAuth** (`src/features/ramon-oauth`) usa o login do Supabase e precisa de um caminho próprio antes da virada.
+
+### O que a onda 3 descobriu
+
+- **Regras de acesso.** As telas entram com a chave pública (papel `anon`). As regras do D1 saem geradas dos privilégios e das políticas do banco real (`generate-d1.mjs` → `schema.generated.js`, aplicadas por `worker/access.js`):
+  - a maioria das tabelas: leitura e gravação livres para quem tem a chave pública;
+  - auditorias, desafios, estrelas e Plano Mestre: só leitura (gravação pelas funções da onda 5);
+  - tabelas privadas (`radar_team_private_*`, PINs, sessões): fechadas;
+  - visões: só leitura.
+- **Atenção (já é assim hoje, não foi criado agora):** quem tem a chave pública — que vai dentro do site — consegue ler e gravar a maioria das tabelas sem passar pelo PIN. O PIN protege as telas, não os dados. A migração copia isso para não mudar nada no dia da virada. Fechar de verdade (exigir a sessão do PIN no Worker) fica como melhoria depois da virada, porque o Worker deixa isso simples.
+- **Visões.** As 6 visões foram reescritas para o SQLite em `migrations/0002_views.sql`. `tests/views.test.mjs` coloca os mesmos dados no Postgres (todas as migrações, PGlite) e no D1 e compara as 6: iguais. Diferença conhecida: `lower()` do SQLite não troca maiúsculas acentuadas (nomes com acento escritos de jeitos diferentes não se juntariam; nos dados de hoje não acontece).
+- **Consultas das telas.** O app usa um conjunto pequeno: colunas, `order`, `eq`/`neq`/`in`, `not is null`, `limit`, `single`/`maybeSingle`, insert/update/delete com retorno e um `upsert`. Sem junções embutidas. `tests/rest.test.mjs` passa por todas pelo mesmo `supabase-js`.
+- **Índices.** As buscas por cliente, tarefa, auditoria, colaborador e data usam índice (EXPLAIN QUERY PLAN).
+- **Cuidado para a onda 4:** a visão de desempenho (`collaborator_performance_all_time`) cruza tarefas × pessoas e lê ~10 mil linhas por consulta. Com atualização a cada 15–30 s em várias telas abertas, isso pesa no limite diário de leituras da conta (5 milhões, somando todos os D1). A atualização automática deve olhar primeiro se algo mudou e só então reler.
 
 ## Decisões do Patrick (06/12)
 

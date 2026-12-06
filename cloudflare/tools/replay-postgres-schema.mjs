@@ -44,6 +44,10 @@ const snapshot = {
     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' order by 1, 2`),
   // Visões (o supabase-js lê como tabela; no D1 viram VIEW ou consulta no Worker, onda 3).
   views: await q(`select table_name, view_definition from information_schema.views where table_schema = 'public' order by 1`),
+  view_columns: await q(`
+    select c.table_name, c.column_name, c.udt_name, c.ordinal_position
+    from information_schema.columns c join information_schema.views v using (table_schema, table_name)
+    where c.table_schema = 'public' order by 1, c.ordinal_position`),
 };
 await writeFile(path.join(ROOT, 'cloudflare/schema/postgres-schema.json'), `${JSON.stringify(snapshot, null, 1)}\n`);
 const tables = new Set(snapshot.columns.map((column) => `${column.table_schema}.${column.table_name}`));

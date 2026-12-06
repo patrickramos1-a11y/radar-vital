@@ -5,7 +5,7 @@
 //   uuid/text/enum/date/timestamptz/jsonb → TEXT  (enums ganham CHECK com a lista de valores)
 //   int4 → INTEGER · numeric → REAL · bool → INTEGER 0/1
 //   auth.users → auth_users · radar_team_private.X → radar_team_private_X
-// Gatilhos e regras de negócio NÃO vêm daqui: ficam em 0002_triggers.sql e no Worker.
+// Gatilhos e regras de negócio NÃO vêm daqui: ficam em 0003_triggers.sql e no Worker.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -200,12 +200,22 @@ const header = `-- Gerado por cloudflare/tools/generate-d1.mjs a partir de ${sna
 `;
 await writeFile(path.join(root, 'cloudflare/migrations/0001_schema.sql'), `${header}${authSql}\n${ddl.join('\n\n')}\n\n${indexSql.join('\n')}\n`);
 
-// Gatilhos do Radar: cloudflare/schema/triggers.template.sql (onda 5), expandido para 0002_triggers.sql.
+// Visões (onda 3): o supabase-js as lê como tabela; o SQL do SQLite está escrito à mão em
+// migrations/0002_views.sql (o do Postgres usa FILTER/LATERAL/unnest). Só leitura.
+for (const view of snapshot.views) {
+  const columns = snapshot.view_columns.filter((column) => column.table_name === view.table_name);
+  manifest[view.table_name] = {
+    view: true, columns: Object.fromEntries(columns.map((column) => [column.column_name, kindOf(column.udt_name)])),
+    pk: [], fks: [], uniques: [], defaults: {}, literals: {}, notNull: [],
+  };
+}
+
+// Gatilhos do Radar: cloudflare/schema/triggers.template.sql (onda 5), expandido para 0003_triggers.sql.
 try {
   const template = await readFile(path.join(root, 'cloudflare/schema/triggers.template.sql'), 'utf8');
   const triggers = template.replaceAll('{{now}}', NOW_SQL);
   if (/\{\{/.test(triggers)) throw new Error('Marcador sem expansão no modelo de gatilhos');
-  await writeFile(path.join(root, 'cloudflare/migrations/0002_triggers.sql'),
+  await writeFile(path.join(root, 'cloudflare/migrations/0003_triggers.sql'),
     `-- Gerado por cloudflare/tools/generate-d1.mjs a partir de cloudflare/schema/triggers.template.sql — não editar à mão.
 ${triggers}`);
 } catch (error) {
@@ -214,6 +224,7 @@ ${triggers}`);
 
 const access = buildAccess();
 for (const [table, rule] of Object.entries(access)) manifest[table].access = rule;
+for (const view of snapshot.views) manifest[view.table_name].access = { GET: { using: 'true', check: null }, POST: false, PATCH: false, DELETE: false };
 // Tabelas cujo updated_at era renovado por gatilho (update_updated_at_column) a cada UPDATE.
 for (const trigger of snapshot.triggers) {
   if (/EXECUTE FUNCTION update_updated_at_column\(\)/.test(trigger.def) && manifest[trigger.table_name]) manifest[trigger.table_name].touch = true;
@@ -226,31 +237,49 @@ await writeFile(path.join(root, 'cloudflare/schema/untranslated.json'), `${JSON.
 `);
 console.log(`D1: ${Object.keys(manifest).length} tabelas, ${indexSql.length} índices, ${untranslated.length} regras para o Worker (schema/untranslated.json).`);
 
-// Regra de acesso de cada tabela, conferida contra as políticas RLS e os privilégios do Postgres.
+// Regra de acesso de cada tabela para o app (chave pública = papel anon), a partir dos
+// privilégios e das políticas RLS do Postgres. Resultado por método (GET/POST/PATCH/DELETE):
+//   false                      → sem privilégio (o PostgREST responde 401 "permission denied")
+//   { using, check }           → using: filtro das linhas visíveis/alteráveis ('true', SQL ou
+//                                null = nenhuma política: nenhuma linha); check: o que pode ser
+//                                gravado ('true', SQL ou null = nenhuma política: recusa).
+// Políticas que dependem do login do Supabase (auth.uid(), is_admin()…) nunca valem para anon.
 function buildAccess() {
-  const policies = new Map();
-  for (const policy of snapshot.policies) {
-    if (!policies.has(policy.table_name)) policies.set(policy.table_name, []);
-    policies.get(policy.table_name).push(policy);
-  }
-  const tenantQual = '(company_id = current_company_id())';
+  const METHOD_BY_CMD = { SELECT: ['GET'], INSERT: ['POST'], UPDATE: ['PATCH'], DELETE: ['DELETE'], ALL: ['GET', 'POST', 'PATCH', 'DELETE'] };
+  const LETTER = { GET: 'r', POST: 'a', PATCH: 'w', DELETE: 'd' };
+  const needsLogin = (expr) => /auth\.|is_admin\(|current_collaborator_id\(|has_role\(/.test(expr);
   const result = {};
   for (const table of Object.keys(manifest)) {
-    if (table.startsWith('radar_team_private_')) {
-      result[table] = { kind: 'internal' };
+    if (table.startsWith('radar_team_private_') || table.startsWith('auth_') || table.startsWith('_')) {
+      result[table] = { GET: false, POST: false, PATCH: false, DELETE: false };
       continue;
     }
-    const list = (policies.get(table) || []).filter((policy) => !policy.roles.includes('service_role'));
     const acl = snapshot.privileges.find((item) => item.table_name === table)?.acl || '';
-    // Sem ACL explícita o Supabase concede SELECT/INSERT/UPDATE/DELETE a authenticated.
-    const grant = /authenticated=(\w*)/.exec(acl);
-    const ops = grant ? grant[1] : acl ? '' : 'arwd';
-    const can = { GET: ops.includes('r'), POST: ops.includes('a'), PATCH: ops.includes('w'), DELETE: ops.includes('d') };
-    const tenant = list.length > 0 && list.every((policy) => (policy.qual || policy.with_check)?.replace(/\s+/g, ' ') === tenantQual
-      || (policy.qual == null && policy.with_check?.replace(/\s+/g, ' ') === tenantQual));
-    if (!list.length) result[table] = { kind: 'internal' };
-    else if (tenant) result[table] = { kind: 'tenant', can };
-    else result[table] = { kind: 'custom', can, policies: list.map((policy) => policy.cmd) };
+    // Sem ACL explícita o Supabase concede tudo a anon e authenticated.
+    const grant = acl ? (/(?:^|[{,])anon=(\w*)/.exec(acl)?.[1] ?? '') : 'arwd';
+    const policies = snapshot.policies.filter((policy) => policy.table_name === table
+      && /\b(anon|public)\b/.test(policy.roles));
+    const rules = {};
+    for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
+      if (!grant.includes(LETTER[method])) {
+        rules[method] = false;
+        continue;
+      }
+      const mine = policies.filter((policy) => METHOD_BY_CMD[policy.cmd].includes(method));
+      const combine = (exprs) => {
+        const usable = exprs.filter((expr) => expr != null && !needsLogin(expr));
+        if (!usable.length) return null;
+        if (usable.some((expr) => expr.trim() === 'true')) return 'true';
+        return usable.map((expr) => `(${translateExpr(expr)})`).join(' OR ');
+      };
+      rules[method] = {
+        using: method === 'POST' ? null : combine(mine.map((policy) => policy.qual)),
+        // Em UPDATE sem WITH CHECK, o Postgres usa a própria USING.
+        check: method === 'GET' || method === 'DELETE' ? null
+          : combine(mine.map((policy) => policy.with_check ?? (method === 'PATCH' ? policy.qual : null))),
+      };
+    }
+    result[table] = rules;
   }
   return result;
 }

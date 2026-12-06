@@ -1,5 +1,5 @@
 // D1 em memória para os testes: a mesma API (prepare/bind/all/first/run/batch) sobre o
-// SQLite embutido do Node, com as migrações reais (0001 esquema + 0002 gatilhos).
+// SQLite embutido do Node, com as migrações reais. Base: ramos-financeiro-2026.
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,10 +10,10 @@ const migrations = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 export function sqliteD1({ triggers = true } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
-  db.exec(readFileSync(path.join(migrations, '0001_schema.sql'), 'utf8'));
-  if (triggers) db.exec(readFileSync(path.join(migrations, '0002_triggers.sql'), 'utf8'));
-  // Migrações seguintes (índices etc.), na ordem.
-  for (const file of readdirSync(migrations).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name >= '0003').sort()) {
+  // Todas as migrações, na ordem (0001 esquema, 0002 visões, 0003 gatilhos…); triggers=false
+  // pula a dos gatilhos, como a carga de dados faz.
+  for (const file of readdirSync(migrations).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort()) {
+    if (!triggers && file.endsWith('_triggers.sql')) continue;
     db.exec(readFileSync(path.join(migrations, file), 'utf8'));
   }
   const plain = (row) => (row ? { ...row } : null);

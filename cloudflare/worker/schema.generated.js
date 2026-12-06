@@ -34,18 +34,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT",
-    "INSERT",
-    "SELECT"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": null,
+    "check": null
+   },
+   "DELETE": {
+    "using": null,
+    "check": null
+   }
   }
  },
  "app_users": {
@@ -72,18 +76,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT",
-    "INSERT",
-    "SELECT"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": null,
+    "check": null
+   },
+   "DELETE": {
+    "using": null,
+    "check": null
+   }
   }
  },
  "audit_client_items": {
@@ -159,16 +167,13 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "audit_client_results": {
@@ -232,16 +237,13 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "audit_criteria": {
@@ -284,16 +286,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "audit_events": {
@@ -348,16 +347,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "audits": {
@@ -400,16 +396,13 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "challenge_completion_conditions": {
@@ -459,16 +452,13 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "challenge_events": {
@@ -512,16 +502,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "challenge_evidences": {
@@ -564,16 +551,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "challenge_items": {
@@ -619,16 +603,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "challenge_participants": {
@@ -681,16 +662,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "challenge_value_requests": {
@@ -747,16 +725,13 @@ export const TABLES = {
    "requested_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "challenges": {
@@ -833,16 +808,13 @@ export const TABLES = {
    "completion_mode"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "client_collaborator_assignments": {
@@ -895,19 +867,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "client_comments": {
@@ -1022,23 +997,22 @@ export const TABLES = {
    "is_archived"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE",
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "clients": {
@@ -1206,20 +1180,22 @@ export const TABLES = {
    "pending_ciencia_count"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT",
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "collaborator_comments": {
@@ -1265,19 +1241,22 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "collaborators": {
@@ -1341,20 +1320,22 @@ export const TABLES = {
    "is_central_only"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT",
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "deliverable_items": {
@@ -1400,19 +1381,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "deliverable_ratings": {
@@ -1465,19 +1449,22 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "deliverables": {
@@ -1558,19 +1545,22 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "master_plan_capability_development_plans": {
@@ -1633,16 +1623,10 @@ export const TABLES = {
    "updated_by"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
-   },
-   "policies": [
-    "SELECT"
-   ]
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_capability_library": {
@@ -1670,16 +1654,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_certification_requests": {
@@ -1755,16 +1736,13 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_document_revisions": {
@@ -1802,7 +1780,10 @@ export const TABLES = {
    "archived_at"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_documents": {
@@ -1830,17 +1811,13 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "((document_key = 'universo-ramos'))",
+    "check": null
    },
-   "policies": [
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_journey_events": {
@@ -1892,16 +1869,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_journey_settings": {
@@ -1942,17 +1916,10 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
-   },
-   "policies": [
-    "ALL",
-    "SELECT"
-   ]
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_library_metadata": {
@@ -1978,16 +1945,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_manual_catalog_source": {
@@ -2013,16 +1977,13 @@ export const TABLES = {
    "imported_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_manual_essential_functions": {
@@ -2071,16 +2032,13 @@ export const TABLES = {
    "display_order"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_manual_items": {
@@ -2172,16 +2130,13 @@ export const TABLES = {
    "levels"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_manual_links": {
@@ -2239,16 +2194,13 @@ export const TABLES = {
    "content"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_manual_sector_aliases": {
@@ -2279,16 +2231,13 @@ export const TABLES = {
    "sector_id"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_responsibility_claims": {
@@ -2355,16 +2304,10 @@ export const TABLES = {
    "decision_note"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
-   },
-   "policies": [
-    "SELECT"
-   ]
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_responsibility_library": {
@@ -2390,16 +2333,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_self_assessments": {
@@ -2452,16 +2392,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_team_certifications": {
@@ -2524,16 +2461,13 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "master_plan_team_training_requests": {
@@ -2600,16 +2534,13 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "municipalities": {
@@ -2641,19 +2572,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "panel_links": {
@@ -2695,19 +2629,22 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT",
-    "DELETE",
-    "INSERT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "pdf_client_aliases": {
@@ -2753,19 +2690,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "pdf_detected_clients": {
@@ -2822,19 +2762,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "pdf_imports": {
@@ -2884,19 +2827,22 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "pdf_metrics": {
@@ -2962,19 +2908,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "priorities": {
@@ -3054,19 +3003,22 @@ export const TABLES = {
    "weight_changed_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "profiles": {
@@ -3123,21 +3075,22 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "INSERT",
-    "SELECT",
-    "UPDATE",
-    "INSERT",
-    "UPDATE",
-    "SELECT"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": null,
+    "check": null
+   }
   }
  },
  "star_settlement_items": {
@@ -3209,16 +3162,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "star_settlements": {
@@ -3255,16 +3205,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "star_transactions": {
@@ -3343,16 +3290,13 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT"
-   ]
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "system_settings": {
@@ -3378,16 +3322,10 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": false,
-    "PATCH": false,
-    "DELETE": false
-   },
-   "policies": [
-    "SELECT"
-   ]
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "task_dependencies": {
@@ -3433,19 +3371,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "task_priority_policies": {
@@ -3482,17 +3423,19 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": false
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": null
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": false
   }
  },
  "task_templates": {
@@ -3538,19 +3481,22 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "tasks": {
@@ -3683,23 +3629,22 @@ export const TABLES = {
    "recurrence_lead_days"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": "true",
+    "check": null
    },
-   "policies": [
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE",
-    "DELETE",
-    "INSERT",
-    "SELECT",
-    "UPDATE"
-   ]
+   "POST": {
+    "using": null,
+    "check": "true"
+   },
+   "PATCH": {
+    "using": "true",
+    "check": "true"
+   },
+   "DELETE": {
+    "using": "true",
+    "check": null
+   }
   }
  },
  "user_roles": {
@@ -3742,17 +3687,22 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "custom",
-   "can": {
-    "GET": true,
-    "POST": true,
-    "PATCH": true,
-    "DELETE": true
+   "GET": {
+    "using": null,
+    "check": null
    },
-   "policies": [
-    "ALL",
-    "SELECT"
-   ]
+   "POST": {
+    "using": null,
+    "check": null
+   },
+   "PATCH": {
+    "using": null,
+    "check": null
+   },
+   "DELETE": {
+    "using": null,
+    "check": null
+   }
   }
  },
  "radar_team_private_alert_admins": {
@@ -3781,7 +3731,10 @@ export const TABLES = {
    "collaborator_id"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_alert_client_access": {
@@ -3823,7 +3776,10 @@ export const TABLES = {
    "collaborator_id"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_alerts": {
@@ -3859,7 +3815,10 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_client_alert_events": {
@@ -3888,7 +3847,10 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_client_alerts": {
@@ -3976,7 +3938,10 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_confirmed_client_units": {
@@ -4008,7 +3973,10 @@ export const TABLES = {
    "unit_normalized"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_integrations": {
@@ -4037,7 +4005,10 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_pin_accounts": {
@@ -4077,7 +4048,10 @@ export const TABLES = {
    "failures"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_ramon_oauth_events": {
@@ -4104,7 +4078,10 @@ export const TABLES = {
    "created_at"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_ramon_oauth_grants": {
@@ -4146,7 +4123,10 @@ export const TABLES = {
    "updated_at"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  },
  "radar_team_private_sessions": {
@@ -4179,7 +4159,175 @@ export const TABLES = {
    "expires_at"
   ],
   "access": {
-   "kind": "internal"
+   "GET": false,
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
+  }
+ },
+ "audit_campaign_summary": {
+  "view": true,
+  "columns": {
+   "audit_id": "uuid",
+   "total_clients": "int",
+   "pending": "int",
+   "in_progress": "int",
+   "completed": "int",
+   "validated": "int",
+   "progress": "int"
+  },
+  "pk": [],
+  "fks": [],
+  "uniques": [],
+  "defaults": {},
+  "literals": {},
+  "notNull": [],
+  "access": {
+   "GET": {
+    "using": "true",
+    "check": null
+   },
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
+  }
+ },
+ "challenge_summary": {
+  "view": true,
+  "columns": {
+   "challenge_id": "uuid",
+   "participant_count": "int",
+   "linked_item_count": "int",
+   "effective_status": "text"
+  },
+  "pk": [],
+  "fks": [],
+  "uniques": [],
+  "defaults": {},
+  "literals": {},
+  "notNull": [],
+  "access": {
+   "GET": {
+    "using": "true",
+    "check": null
+   },
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
+  }
+ },
+ "collaborator_performance_all_time": {
+  "view": true,
+  "columns": {
+   "collaborator_id": "uuid",
+   "collaborator_name": "text",
+   "collaborator_color": "text",
+   "photo_url": "text",
+   "tasks_total": "int",
+   "tasks_completed": "int",
+   "tasks_overdue": "int",
+   "priorities_total": "int",
+   "priorities_completed": "int",
+   "deliverables_total": "int",
+   "deliverables_completed": "int",
+   "comments_authored": "int",
+   "audits_assigned": "int",
+   "audits_completed": "int",
+   "challenges_active": "int",
+   "challenges_won": "int",
+   "clients_linked": "int",
+   "official_star_balance": "int"
+  },
+  "pk": [],
+  "fks": [],
+  "uniques": [],
+  "defaults": {},
+  "literals": {},
+  "notNull": [],
+  "access": {
+   "GET": {
+    "using": "true",
+    "check": null
+   },
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
+  }
+ },
+ "collaborator_performance_monthly": {
+  "view": true,
+  "columns": {
+   "collaborator_id": "uuid",
+   "month_start": "date",
+   "tasks_completed": "int",
+   "comments_authored": "int",
+   "stars_delta": "int"
+  },
+  "pk": [],
+  "fks": [],
+  "uniques": [],
+  "defaults": {},
+  "literals": {},
+  "notNull": [],
+  "access": {
+   "GET": {
+    "using": "true",
+    "check": null
+   },
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
+  }
+ },
+ "collaborator_star_balances": {
+  "view": true,
+  "columns": {
+   "collaborator_id": "uuid",
+   "collaborator_name": "text",
+   "collaborator_color": "text",
+   "photo_url": "text",
+   "balance": "int",
+   "credits": "int",
+   "debits": "int"
+  },
+  "pk": [],
+  "fks": [],
+  "uniques": [],
+  "defaults": {},
+  "literals": {},
+  "notNull": [],
+  "access": {
+   "GET": {
+    "using": "true",
+    "check": null
+   },
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
+  }
+ },
+ "star_treasury_summary": {
+  "view": true,
+  "columns": {
+   "collective_balance": "int",
+   "total_credits": "int",
+   "total_debits": "int",
+   "transaction_count": "int"
+  },
+  "pk": [],
+  "fks": [],
+  "uniques": [],
+  "defaults": {},
+  "literals": {},
+  "notNull": [],
+  "access": {
+   "GET": {
+    "using": "true",
+    "check": null
+   },
+   "POST": false,
+   "PATCH": false,
+   "DELETE": false
   }
  }
 };

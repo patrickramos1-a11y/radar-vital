@@ -14055,5 +14055,277 @@
    "table_name": "star_treasury_summary",
    "view_definition": " SELECT (COALESCE(sum(amount), (0)::bigint))::integer AS collective_balance,\n    (COALESCE(sum(amount) FILTER (WHERE (amount > 0)), (0)::bigint))::integer AS total_credits,\n    (COALESCE(sum(amount) FILTER (WHERE (amount < 0)), (0)::bigint))::integer AS total_debits,\n    (count(*))::integer AS transaction_count\n   FROM star_transactions;"
   }
+ ],
+ "view_columns": [
+  {
+   "table_name": "audit_campaign_summary",
+   "column_name": "audit_id",
+   "udt_name": "uuid",
+   "ordinal_position": 1
+  },
+  {
+   "table_name": "audit_campaign_summary",
+   "column_name": "total_clients",
+   "udt_name": "int4",
+   "ordinal_position": 2
+  },
+  {
+   "table_name": "audit_campaign_summary",
+   "column_name": "pending",
+   "udt_name": "int4",
+   "ordinal_position": 3
+  },
+  {
+   "table_name": "audit_campaign_summary",
+   "column_name": "in_progress",
+   "udt_name": "int4",
+   "ordinal_position": 4
+  },
+  {
+   "table_name": "audit_campaign_summary",
+   "column_name": "completed",
+   "udt_name": "int4",
+   "ordinal_position": 5
+  },
+  {
+   "table_name": "audit_campaign_summary",
+   "column_name": "validated",
+   "udt_name": "int4",
+   "ordinal_position": 6
+  },
+  {
+   "table_name": "audit_campaign_summary",
+   "column_name": "progress",
+   "udt_name": "int4",
+   "ordinal_position": 7
+  },
+  {
+   "table_name": "challenge_summary",
+   "column_name": "challenge_id",
+   "udt_name": "uuid",
+   "ordinal_position": 1
+  },
+  {
+   "table_name": "challenge_summary",
+   "column_name": "participant_count",
+   "udt_name": "int4",
+   "ordinal_position": 2
+  },
+  {
+   "table_name": "challenge_summary",
+   "column_name": "linked_item_count",
+   "udt_name": "int4",
+   "ordinal_position": 3
+  },
+  {
+   "table_name": "challenge_summary",
+   "column_name": "effective_status",
+   "udt_name": "text",
+   "ordinal_position": 4
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "collaborator_id",
+   "udt_name": "uuid",
+   "ordinal_position": 1
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "collaborator_name",
+   "udt_name": "text",
+   "ordinal_position": 2
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "collaborator_color",
+   "udt_name": "text",
+   "ordinal_position": 3
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "photo_url",
+   "udt_name": "text",
+   "ordinal_position": 4
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "tasks_total",
+   "udt_name": "int4",
+   "ordinal_position": 5
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "tasks_completed",
+   "udt_name": "int4",
+   "ordinal_position": 6
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "tasks_overdue",
+   "udt_name": "int4",
+   "ordinal_position": 7
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "priorities_total",
+   "udt_name": "int4",
+   "ordinal_position": 8
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "priorities_completed",
+   "udt_name": "int4",
+   "ordinal_position": 9
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "deliverables_total",
+   "udt_name": "int4",
+   "ordinal_position": 10
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "deliverables_completed",
+   "udt_name": "int4",
+   "ordinal_position": 11
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "comments_authored",
+   "udt_name": "int4",
+   "ordinal_position": 12
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "audits_assigned",
+   "udt_name": "int4",
+   "ordinal_position": 13
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "audits_completed",
+   "udt_name": "int4",
+   "ordinal_position": 14
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "challenges_active",
+   "udt_name": "int4",
+   "ordinal_position": 15
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "challenges_won",
+   "udt_name": "int4",
+   "ordinal_position": 16
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "clients_linked",
+   "udt_name": "int4",
+   "ordinal_position": 17
+  },
+  {
+   "table_name": "collaborator_performance_all_time",
+   "column_name": "official_star_balance",
+   "udt_name": "int4",
+   "ordinal_position": 18
+  },
+  {
+   "table_name": "collaborator_performance_monthly",
+   "column_name": "collaborator_id",
+   "udt_name": "uuid",
+   "ordinal_position": 1
+  },
+  {
+   "table_name": "collaborator_performance_monthly",
+   "column_name": "month_start",
+   "udt_name": "date",
+   "ordinal_position": 2
+  },
+  {
+   "table_name": "collaborator_performance_monthly",
+   "column_name": "tasks_completed",
+   "udt_name": "int4",
+   "ordinal_position": 3
+  },
+  {
+   "table_name": "collaborator_performance_monthly",
+   "column_name": "comments_authored",
+   "udt_name": "int4",
+   "ordinal_position": 4
+  },
+  {
+   "table_name": "collaborator_performance_monthly",
+   "column_name": "stars_delta",
+   "udt_name": "int4",
+   "ordinal_position": 5
+  },
+  {
+   "table_name": "collaborator_star_balances",
+   "column_name": "collaborator_id",
+   "udt_name": "uuid",
+   "ordinal_position": 1
+  },
+  {
+   "table_name": "collaborator_star_balances",
+   "column_name": "collaborator_name",
+   "udt_name": "text",
+   "ordinal_position": 2
+  },
+  {
+   "table_name": "collaborator_star_balances",
+   "column_name": "collaborator_color",
+   "udt_name": "text",
+   "ordinal_position": 3
+  },
+  {
+   "table_name": "collaborator_star_balances",
+   "column_name": "photo_url",
+   "udt_name": "text",
+   "ordinal_position": 4
+  },
+  {
+   "table_name": "collaborator_star_balances",
+   "column_name": "balance",
+   "udt_name": "int4",
+   "ordinal_position": 5
+  },
+  {
+   "table_name": "collaborator_star_balances",
+   "column_name": "credits",
+   "udt_name": "int4",
+   "ordinal_position": 6
+  },
+  {
+   "table_name": "collaborator_star_balances",
+   "column_name": "debits",
+   "udt_name": "int4",
+   "ordinal_position": 7
+  },
+  {
+   "table_name": "star_treasury_summary",
+   "column_name": "collective_balance",
+   "udt_name": "int4",
+   "ordinal_position": 1
+  },
+  {
+   "table_name": "star_treasury_summary",
+   "column_name": "total_credits",
+   "udt_name": "int4",
+   "ordinal_position": 2
+  },
+  {
+   "table_name": "star_treasury_summary",
+   "column_name": "total_debits",
+   "udt_name": "int4",
+   "ordinal_position": 3
+  },
+  {
+   "table_name": "star_treasury_summary",
+   "column_name": "transaction_count",
+   "udt_name": "int4",
+   "ordinal_position": 4
+  }
  ]
 }
