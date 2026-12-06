@@ -24,7 +24,7 @@ export function normalize(value) {
   return value;
 }
 
-export async function twins() {
+export async function twins(extraEnv = {}) {
   const { openPglite, replayMigrations } = await import('../tools/postgres-replay.mjs');
   const snapshot = (await import('../schema/postgres-schema.json', { with: { type: 'json' } })).default;
   const pg = await openPglite();
@@ -32,7 +32,7 @@ export async function twins() {
   // Some com o que as migrações semeiam nas tabelas que os testes usam.
   await pg.exec("set session_replication_role = replica; delete from public.clients; delete from public.collaborators; set session_replication_role = origin");
   const d1 = sqliteD1();
-  const env = { DB: d1, ASSETS: { fetch: async () => new Response('app') } };
+  const env = { DB: d1, ASSETS: { fetch: async () => new Response('app') }, ...extraEnv };
   const fetcher = (input, init) => worker.fetch(new Request(input, init), env);
   const supabase = createClient('https://radar.test', 'radar-vital-cloudflare', { global: { fetch: fetcher }, auth: { persistSession: false, autoRefreshToken: false } });
   const signatures = new Map(snapshot.functions.map((fn) => [fn.proname, fn.args]));
@@ -108,5 +108,5 @@ export async function twins() {
     deepEqual(result.d1, result.pg, label);
     return result.pg;
   }
-  return { pg, d1, supabase, seed, call, same, rows, sameRows, close: () => pg.close() };
+  return { pg, d1, supabase, fetch: fetcher, seed, call, same, rows, sameRows, close: () => pg.close() };
 }

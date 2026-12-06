@@ -3,10 +3,12 @@
 //   /rest/v1/*  → dados e funções (rest.js + rpc.js) sobre o D1
 //   /auth/v1/*  → o Radar não usa o login do Supabase (o acesso é por PIN, em rpc.js)
 //   /storage/v1/object/* → fotos e PDFs no R2 (storage.js)
+//   /functions/v1/ramon-alerts/* → integração do Ramon com token próprio (ramon.js)
 //   o resto     → app React (index.html para as rotas do próprio app)
 // Base: ramos-financeiro-2026/cloudflare/worker/index.js.
 import { handleRest } from './rest.js';
 import { handleStorage } from './storage.js';
+import { handleRamon } from './ramon.js';
 import { makeContext } from './access.js';
 import { json, fromDbError, errorResponse } from './core.js';
 
@@ -41,6 +43,9 @@ export default {
           ? (await env.DB.prepare(`SELECT table_name, version FROM _changes WHERE table_name IN (${tables.map(() => '?').join(',')})`).bind(...tables).all()).results
           : [];
         return withHeaders(json(Object.fromEntries(rows.map((row) => [row.table_name, row.version]))), { 'Cache-Control': 'no-store' });
+      }
+      if (path === '/functions/v1/ramon-alerts' || path.startsWith('/functions/v1/ramon-alerts/')) {
+        return withHeaders(await handleRamon(request, env, url));
       }
       if (path.startsWith('/storage/v1/object/')) {
         return withHeaders(await handleStorage(request, env, url));
