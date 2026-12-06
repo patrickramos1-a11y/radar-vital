@@ -8,7 +8,31 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 |---|---|
 | 0 — Pasta limpa | **Feita em 06/12**: worktree `radar-vital-cloudflare`, branch `cloudflare/migracao`, a partir da `main` (e1d5999) |
 | 1 — Base copiada | **Feita em 06/12**: kit do Financeiro em `cloudflare/` (limpo do que era só do Financeiro), D1 `radar-vital-prod`, R2 `radar-vital-fotos`, Worker de ensaio https://radar-vital.patrickramos1-a11y.workers.dev (abre a tela de PIN, banco vazio, acesso fechado) |
-| 2 — Esquema | Próxima |
+| 2 — Esquema | **Feita em 06/12**: 68 tabelas + 81 índices no D1 `radar-vital-prod` (conferido em `d1_migrations`); retrato confere com o banco real (veja abaixo) |
+| 3 — API genérica | Próxima |
+
+### O que a onda 2 descobriu
+
+- **O histórico de migrações tinha três fontes misturadas.** São elas:
+  - migrações com nome de código, aplicadas pelo Lovable;
+  - a pasta `drizzle`, aplicada pelo Lovable a partir de 10/2026;
+  - migrações com nome legível, escritas no repositório. Muitas delas entraram no banco como cópia do Lovable, às vezes com diferenças.
+
+  `cloudflare/tools/postgres-replay.mjs` monta uma linha do tempo única e lista, com o motivo, as 27 que ficam de fora: 18 cópias, 1 com SQL inválido, 3 só de dados, 2 que nunca rodaram, 1 cuja versão aplicada é a drizzle 0006 e 2 que dependem de outras que não entraram.
+- **Três tabelas nunca tiveram migração** (`activity_logs`, `app_users` e a já apagada `apt_demands`). Estão descritas em `cloudflare/schema/supabase-base.sql`.
+- **Duas migrações drizzle com número repetido** (0012 e 0013 do Plano Mestre) rodaram, mas não estavam no diário.
+- **Conferência:**
+  - `cloudflare/tools/check-schema.mjs` compara o retrato com `types.ts` e não acha nenhuma diferença (57 tabelas, 6 visões, colunas e obrigatoriedade iguais).
+  - A consulta direta ao banco real (só colunas, sem ler dados) confirmou as 63 tabelas e visões com exatamente essas colunas.
+- **Tradução para o SQLite:**
+  - listas (`text[]`) viram JSON;
+  - as regras de validação ganharam tradução para JSON e texto;
+  - 5 regras de formato (expressão regular, Plano Mestre) ficam para o Worker, listadas em `cloudflare/schema/untranslated.json`.
+- **Tamanho:** cerca de 6.300 linhas no total; a maior tabela é `tasks`, com 1.032. Os índices do Postgres cobrem os filtros das telas.
+- **Para as próximas ondas:**
+  - as **6 visões** (desempenho, saldos de estrelas, resumos) usam SQL do Postgres e entram na onda 3, como VIEW do SQLite ou consulta no Worker;
+  - os **37 gatilhos** entram na onda 5;
+  - o **login do Ramon por OAuth** (`src/features/ramon-oauth`) usa o login do Supabase e precisa de um caminho próprio antes da virada.
 
 ## Decisões do Patrick (06/12)
 

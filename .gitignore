@@ -30,3 +30,4 @@ cloudflare/.wrangler/
 .wrangler/
 cloudflare/.wrangler-seed.sql
 cloudflare/.dev.vars
+cloudflare/.scratch/

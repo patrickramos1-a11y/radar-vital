@@ -4,7 +4,7 @@
 // Regras de tradução:
 //   uuid/text/enum/date/timestamptz/jsonb → TEXT  (enums ganham CHECK com a lista de valores)
 //   int4 → INTEGER · numeric → REAL · bool → INTEGER 0/1
-//   auth.users → auth_users · private.X → private_X
+//   auth.users → auth_users · radar_team_private.X → radar_team_private_X
 // Gatilhos e regras de negócio NÃO vêm daqui: ficam em 0002_triggers.sql e no Worker.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,7 @@ export const UUID_SQL =
 export const NOW_SQL = "(strftime('%Y-%m-%dT%H:%M:%f', 'now') || '+00:00')";
 
 const enums = Object.fromEntries(snapshot.enums.map((item) => [item.typname, item.labels]));
-const tableName = (schema, name) => (schema === 'private' ? `private_${name}` : name);
+const tableName = (schema, name) => (schema === 'public' ? name : `${schema}_${name}`);
 const q = (name) => `"${name}"`;
 
 function kindOf(udt) {
@@ -31,6 +31,9 @@ function kindOf(udt) {
   if (udt === 'date') return 'date';
   if (udt === 'timestamptz' || udt === 'timestamp') return 'ts';
   if (udt === 'jsonb' || udt === 'json') return 'json';
+  // Listas do Postgres (text[], int[]) viram JSON no D1: o supabase-js recebe o mesmo array.
+  if (udt.startsWith('_')) return 'json';
+  if (udt === 'bytea') return 'text';
   if (enums[udt]) return `enum:${udt}`;
   throw new Error(`Tipo sem tradução: ${udt}`);
 }
@@ -45,15 +48,38 @@ function translateDefault(raw, kind) {
   if (raw === 'current_company_id()') return [null, 'company'];
   if (raw === 'true' || raw === 'false') return [raw === 'true' ? '1' : '0', null];
   if (/^-?\d+(\.\d+)?$/.test(raw)) return [raw, null];
+  if (raw === "'{}'::text[]") return ["'[]'", null];
   const literal = /^'((?:[^']|'')*)'::[a-z_]+$/.exec(raw);
   if (literal) return [`'${literal[1]}'`, null];
   throw new Error(`Padrão sem tradução: ${raw} (${kind})`);
 }
 
-// Expressões de CHECK/WHERE do Postgres → SQLite.
+// Expressões de CHECK/WHERE do Postgres → SQLite. Devolve null quando não há tradução segura
+// (ex.: expressão regular): a regra fica em schema/untranslated.json para o Worker conferir.
+const untranslated = [];
+function tryTranslate(expr, where) {
+  try {
+    return translateExpr(expr);
+  } catch {
+    untranslated.push({ where, expr });
+    return null;
+  }
+}
 function translateExpr(expr) {
   let out = expr
-    .replace(/\((\w+) = ANY \(ARRAY\[([^\]]*)\]\)\)/g, (_, column, list) => `(${column} IN (${list}))`)
+    // (col = ANY (ARRAY[…])) e (col <> ALL (ARRAY[…])), também na forma ((ARRAY[…])::text[]).
+    .replace(/\((\w+) (= ANY|<> ALL) \((?:\(ARRAY\[([^\]]*)\]\)::\w+\[\]|ARRAY\[([^\]]*)\])\)\)/g,
+      (_, column, op, castList, list) => `(${column} ${op === '= ANY' ? 'IN' : 'NOT IN'} (${castList ?? list}))`)
+    // JSON: jsonb_typeof → json_type, ->> → json_extract, octet_length(x::text) → bytes do texto.
+    .replace(/\bjsonb_typeof\(/g, 'json_type(')
+    .replace(/\((\w+) ->> '(\w+)'::text\)/g, (_, column, key) => `json_extract(${column}, '$.${key}')`)
+    .replace(/\boctet_length\(\((\w+)\)::text\)/g, (_, column) => `length(CAST(${column} AS BLOB))`)
+    // Texto e listas (listas são JSON no D1; o índice do Postgres começa em 1, o do JSON em 0).
+    .replace(/\bTRIM\(BOTH FROM /g, 'trim(')
+    .replace(/\bchar_length\(/g, 'length(')
+    .replace(/\bcardinality\((\w+)\)/g, (_, column) => `json_array_length(${column})`)
+    .replace(/\barray_length\((\w+), 1\)/g, (_, column) => `json_array_length(${column})`)
+    .replace(/\b(\w+)\[(\d+)\]/g, (_, column, n) => `json_extract(${column}, '$[${n - 1}]')`)
     .replace(/::(text|numeric|integer|date|uuid|[a-z_]+)\b/g, '')
     .replace(/\bbtrim\(/g, 'trim(')
     .replace(/\bpublic\./g, '');
@@ -111,7 +137,8 @@ for (const [table, columns] of columnsByTable) {
       const action = match[4].trim();
       lines.push(`  FOREIGN KEY (${fk.columns.map(q).join(', ')}) REFERENCES ${q(refTable)} (${fk.refColumns.map(q).join(', ')})${action ? ` ${action}` : ''}`);
     } else if (item.contype === 'c') {
-      lines.push(`  CHECK ${translateExpr(/^CHECK (.*)$/.exec(item.def)[1])}`);
+      const check = tryTranslate(/^CHECK (.*)$/.exec(item.def)[1], `${table}.${item.conname}`);
+      if (check) lines.push(`  CHECK ${check}`);
     }
   }
   ddl.push(`CREATE TABLE ${q(table)} (\n${lines.join(',\n')}\n);`);
@@ -195,7 +222,9 @@ await writeFile(
   path.join(root, 'cloudflare/worker/schema.generated.js'),
   `// Gerado por cloudflare/tools/generate-d1.mjs — não editar à mão.\nexport const ENUMS = ${JSON.stringify(enums)};\nexport const TABLES = ${JSON.stringify(manifest, null, 1)};\n`,
 );
-console.log(`D1: ${Object.keys(manifest).length} tabelas, ${indexSql.length} índices.`);
+await writeFile(path.join(root, 'cloudflare/schema/untranslated.json'), `${JSON.stringify(untranslated, null, 1)}
+`);
+console.log(`D1: ${Object.keys(manifest).length} tabelas, ${indexSql.length} índices, ${untranslated.length} regras para o Worker (schema/untranslated.json).`);
 
 // Regra de acesso de cada tabela, conferida contra as políticas RLS e os privilégios do Postgres.
 function buildAccess() {
@@ -207,7 +236,7 @@ function buildAccess() {
   const tenantQual = '(company_id = current_company_id())';
   const result = {};
   for (const table of Object.keys(manifest)) {
-    if (table.startsWith('private_')) {
+    if (table.startsWith('radar_team_private_')) {
       result[table] = { kind: 'internal' };
       continue;
     }

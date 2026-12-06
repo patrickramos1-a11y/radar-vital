@@ -4,6 +4,7 @@
 // Cloudflare nasce do mesmo histórico de migrações, sem digitação manual.
 //
 // Uso: PGLITE_MODULE=<.../@electric-sql/pglite/dist/index.js> node cloudflare/tools/replay-postgres-schema.mjs
+// Base: ramos-financeiro-2026/cloudflare/tools/replay-postgres-schema.mjs.
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { openPglite, replayMigrations, ROOT } from './postgres-replay.mjs';
@@ -12,7 +13,8 @@ const db = await openPglite();
 const files = await replayMigrations(db);
 
 const q = async (sql) => (await db.query(sql)).rows;
-const SCHEMAS = "('public','private')";
+// radar_team_private: PINs, sessões e autorizações do Ramon (vira radar_team_private_<tabela> no D1).
+const SCHEMAS = "('public','radar_team_private')";
 const snapshot = {
   generated_from: `${files.length} migrações (${files.at(-1)})`,
   columns: await q(`
@@ -40,6 +42,8 @@ const snapshot = {
     select p.proname, pg_get_function_identity_arguments(p.oid) as args, p.prosecdef as security_definer,
       coalesce(p.proacl::text, '') as acl
     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' order by 1, 2`),
+  // Visões (o supabase-js lê como tabela; no D1 viram VIEW ou consulta no Worker, onda 3).
+  views: await q(`select table_name, view_definition from information_schema.views where table_schema = 'public' order by 1`),
 };
 await writeFile(path.join(ROOT, 'cloudflare/schema/postgres-schema.json'), `${JSON.stringify(snapshot, null, 1)}\n`);
 const tables = new Set(snapshot.columns.map((column) => `${column.table_schema}.${column.table_name}`));

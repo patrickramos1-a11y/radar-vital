@@ -19,9 +19,24 @@ um **Worker** serve o app e uma API no mesmo formato do Supabase (`/rest/v1`).
 | `worker/rest.js` | Tradutor das consultas do `supabase-js` para o D1 (copiado do Financeiro) |
 | `worker/access.js` | Regras de acesso (RLS). **Onda 1: tudo fechado** |
 | `worker/rpc.js` | As funções do Radar (`supabase.rpc`). Vazio até a onda 5 |
-| `worker/schema.generated.js` | Manifesto das tabelas. Vazio até a onda 2 |
+| `worker/schema.generated.js` | Manifesto das tabelas (gerado — não editar à mão) |
+| `migrations/0001_schema.sql` | Tabelas e índices do D1 (gerado — não editar à mão) |
+| `schema/supabase-base.sql` | Tabelas que o Lovable criou fora das migrações |
+| `schema/postgres-schema.json` | Retrato do Postgres tirado das migrações |
+| `schema/untranslated.json` | Regras de validação sem tradução no SQLite (o Worker confere) |
 | `tools/` | Retrato do esquema, geração do D1, exportação, carga e sincronização |
 | `tests/d1-sqlite.mjs` | D1 de mentira (SQLite do Node) para os testes |
+
+## Mudar ou regenerar o esquema
+
+```bash
+PGLITE_MODULE="$PWD/node_modules/@electric-sql/pglite/dist/index.js" node cloudflare/tools/replay-postgres-schema.mjs
+```
+```bash
+node cloudflare/tools/check-schema.mjs && npm run d1:generate
+```
+
+O retrato segue a linha do tempo de `tools/postgres-replay.mjs` (migrações do Supabase + drizzle, com a lista do que fica de fora e por quê). `check-schema.mjs` precisa dizer "Tudo confere". **Não edite `0001_schema.sql` depois de aplicado**: mudança nova vira `migrations/000N_*.sql`.
 
 ## Publicar o Worker de ensaio
 

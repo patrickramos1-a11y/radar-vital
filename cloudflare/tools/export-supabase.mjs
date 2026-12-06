@@ -28,7 +28,7 @@ const out = path.join(root, 'cloudflare/export', stamp);
 mkdirSync(out, { recursive: true });
 const manifest = { exported_at: new Date().toISOString(), source: new URL(url).host, tables: {}, unreadable: {}, unknown_columns: {} };
 const PAGE = 1000;
-const tables = Object.keys(TABLES).filter((table) => !table.startsWith('private_'));
+const tables = Object.keys(TABLES).filter((table) => !table.startsWith('radar_team_private_'));
 for (const table of tables) {
   const order = TABLES[table].pk.length ? TABLES[table].pk : TABLES[table].columns.id ? ['id'] : [Object.keys(TABLES[table].columns)[0]];
   const rows = [];
