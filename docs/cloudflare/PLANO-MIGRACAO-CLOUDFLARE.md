@@ -11,7 +11,8 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 | 2 — Esquema | **Feita em 06/12**: 68 tabelas + 81 índices no D1 `radar-vital-prod` (conferido em `d1_migrations`); retrato confere com o banco real (veja abaixo) |
 | 3 — API genérica | **Feita em 06/12**: regras de acesso iguais às do Supabase, 6 visões no D1 (`0002_views.sql`, conferido em `d1_migrations`), testes das consultas das telas; Worker de ensaio republicado |
 | 4 — Tempo real e fotos | **Feita em 06/12**: avisos de mudança no D1 (`0003_changes.sql`, conferido em `d1_migrations`), imitação do `supabase.channel` (20 s), arquivos no R2 (`worker/storage.js`); Worker de ensaio republicado |
-| 5 — Funções e gatilhos | Próxima |
+| 5 — Funções e gatilhos | **Feita em 06/12**: 45 funções no Worker (mais 9 que seguem recusadas à chave pública, como hoje) (`worker/rpc-*.js`), 23 gatilhos no D1 (`0004_triggers.sql`, conferido em `d1_migrations`), cada uma comparada com o Postgres original (17 testes); Worker de ensaio republicado |
+| 6 — Dados e arquivos | Próxima |
 
 ### O que a onda 2 descobriu
 
@@ -59,6 +60,20 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 - **Achado (já é assim hoje):** a importação de PDF guarda um *link público* de uma pasta *privada*; em produção esse link responde "Bucket not found". Ou seja, o botão de abrir o PDF importado não funciona hoje. A migração mantém igual; corrigir é simples depois da virada (trocar por link assinado).
 - **Para a onda 6 (dados):** copiar os arquivos do Supabase para o R2 e trocar os endereços gravados no banco (`collaborators.photo_url` guarda link assinado do Supabase, que deixa de valer).
 - O número `0003` ficou com os avisos; os gatilhos de negócio da onda 5 vão para `0004_triggers.sql`.
+
+### O que a onda 5 fez e descobriu
+
+- **Funções.** Cada função que o app chama foi traduzida do plpgsql para o Worker, por assunto: PIN (`rpc-pin.js`), estrelas e avaliações (`rpc-stars.js`), desafios (`rpc-challenges.js`), auditorias (`rpc-audits.js`), Plano Mestre (`rpc-master-plan.js`), prioridades e tarefas (`rpc-priorities.js`). Cada uma grava tudo junto ou nada (`batch`).
+- **Como foi conferido.** `tests/twin.mjs` monta dois bancos com os mesmos dados: o Postgres com todas as migrações e as funções originais (PGlite) e o D1 com o Worker, chamado pelo mesmo `supabase-js`. Cada chamada roda nos dois e o teste exige a mesma resposta (ou o mesmo erro) e as mesmas linhas no fim. São 17 testes, todos passando.
+- **Gatilhos.** Os 37 gatilhos do Postgres viraram 23 no D1, e o restante ficou dentro das funções. Os do sincronismo prioridade ↔ tarefa ↔ entrega foram os mais difíceis: o SQLite não deixa um gatilho mudar a linha antes de gravar, então ela é ajustada logo depois; e uma tabelinha `_trigger_state` faz o papel do `pg_trigger_depth()`, para a prioridade e a tarefa não ficarem se atualizando em círculo. As regras estão no começo de `schema/triggers.template.sql`. No D1 real, `recursive_triggers` está desligado, como a tradução precisa.
+- **Achados:**
+  - O D1 tinha perdido uma coluna calculada (`master_plan_self_assessments.indicated_level`, a menor das 4 respostas); voltou por gatilho.
+  - As entregas só aceitam "concluída com data"; quem preenche a data que falta agora é o Worker, antes de gravar.
+  - Quando a gravação passa por gatilho, a API relê a linha para devolver o valor final (o `RETURNING` do SQLite não vê o ajuste). Diferença pequena: ao criar uma prioridade com cliente, a resposta já traz a tarefa ligada (no Postgres vinha vazia e aparecia na leitura seguinte).
+  - `demote_priority_to_task`, que o app tenta chamar, não existe nem no Postgres de hoje; o app já usa o caminho alternativo, e o Worker responde igual (função não encontrada).
+  - Funções que ninguém chama (`has_role`, `is_auth_enforced`, `cleanup_old_activity_logs`, `clear_challenge_completion_conditions`, `set_challenge_completion_mode`, a `update_audit_client_item` antiga, `refresh_client_priority_star`, `recalculate_pending_ciencia`, `task_*_for_*`) não foram traduzidas.
+  - As funções do Ramon por OAuth continuam recusadas para a chave pública, como hoje; o caminho próprio delas segue pendente para antes da virada.
+  - Na virada, atualizar o `package-lock.json` (a dependência nova `bcryptjs` entrou pelo bun).
 
 
 - Workers Paid (US$ 5/mês) **já assinado**.

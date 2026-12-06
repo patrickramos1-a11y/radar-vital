@@ -19,12 +19,12 @@ um **Worker** serve o app e uma API no mesmo formato do Supabase (`/rest/v1`).
 | `worker/storage.js` | Fotos e PDFs no R2 (upload, link assinado, link público). Segredo: `STORAGE_SIGNING_KEY` |
 | `worker/rest.js` | Tradutor das consultas do `supabase-js` para o D1 (copiado do Financeiro) |
 | `worker/access.js` | Regras de acesso (o papel do RLS), lidas de `schema.generated.js` |
-| `worker/rpc.js` | As funções do Radar (`supabase.rpc`). Vazio até a onda 5 |
+| `worker/rpc.js` | As funções do Radar (`supabase.rpc`): só a lista; o código fica em `worker/rpc-*.js`, por assunto |
 | `worker/schema.generated.js` | Manifesto das tabelas (gerado — não editar à mão) |
 | `migrations/0001_schema.sql` | Tabelas e índices do D1 (gerado — não editar à mão) |
 | `migrations/0002_views.sql` | As 6 visões, traduzidas à mão do Postgres |
 | `migrations/0003_changes.sql` | Versões das tabelas acompanhadas pelas telas (tempo real por consulta) |
-| `migrations/0004_triggers.sql` | Gatilhos de negócio (onda 5, gerado) |
+| `migrations/0004_triggers.sql` | Gatilhos de negócio, gerados de `schema/triggers.template.sql` (as regras da tradução estão no começo do modelo) |
 | `../src/integrations/supabase/pollingRealtime.ts` | Imitação do `supabase.channel` (pergunta as versões a cada 20 s) |
 | `schema/supabase-base.sql` | Tabelas que o Lovable criou fora das migrações |
 | `schema/postgres-schema.json` | Retrato do Postgres tirado das migrações |
