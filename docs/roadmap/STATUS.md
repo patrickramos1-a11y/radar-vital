@@ -1,3 +1,10 @@
+## Ramon no D1 — revisão isolada de paridade com colaborador (06/12/2026)
+
+- Escopo aprovado: mesmas ações operacionais que um colaborador comum pode realizar no Painel AC, respeitando as mesmas condições do perfil e da carteira; sem administração, acesso global, uso de PIN humano ou concessão via chave pública. A rotina agendada continua voltada a alertas; permissões de uso sob demanda são separadas da atividade automática.
+- Este lote adiciona concessões revogáveis distintas para Gestão/agendado e adapta a consulta de cliente vinculado e unidades confirmadas ao esquema D1 do Radar. Testado localmente em SQLite sobre o esquema real com dados fictícios; não conectado ao MCP, não ativado e não aplicado no remoto.
+- Próximo lote: integrar emissor/verificador OAuth e o catálogo do MCP e inventariar paridade por ação com o fluxo humano. Só declarar paridade quando cada ação do perfil tiver teste de permissão, autoria e releitura no Painel AC; edição, conclusão, cancelamento ou exclusão só se e como esse perfil puder executá-los. Não expor uma operação genérica. Alerta, processo e comentário ainda pendentes neste adaptador.
+- Critério de homologação: cliente/unidade fictícios; gravação de cada fluxo permitido seguida de releitura autenticada em nova chamada pelo identificador e no Painel AC; replay não duplica, alteração segue histórico, escopo/visibilidade/revogação conferidos nos dois executores. O teste de leitura não comprova escrita, deploy ou aceite do cliente.
+
 # Estado de Execucao
 
 Atualizado em: 2026-11-30
