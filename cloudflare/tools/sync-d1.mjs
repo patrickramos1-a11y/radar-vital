@@ -76,7 +76,7 @@ function order(tables) {
   return out;
 }
 const keyOf = (table) => (TABLES[table].pk.length ? TABLES[table].pk : TABLES[table].columns.id ? ['id'] : Object.keys(TABLES[table].columns));
-const triggersFile = path.join(cloudflareDir, 'migrations/0003_triggers.sql');
+const triggersFile = path.join(cloudflareDir, 'migrations/0004_triggers.sql');
 const triggersSql = () => (existsSync(triggersFile) ? readFileSync(triggersFile, 'utf8') : '');
 const triggerNames = () => [...triggersSql().matchAll(/CREATE TRIGGER "([^"]+)"/g)].map((m) => m[1]);
 

@@ -10,7 +10,8 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 | 1 — Base copiada | **Feita em 06/12**: kit do Financeiro em `cloudflare/` (limpo do que era só do Financeiro), D1 `radar-vital-prod`, R2 `radar-vital-fotos`, Worker de ensaio https://radar-vital.patrickramos1-a11y.workers.dev (abre a tela de PIN, banco vazio, acesso fechado) |
 | 2 — Esquema | **Feita em 06/12**: 68 tabelas + 81 índices no D1 `radar-vital-prod` (conferido em `d1_migrations`); retrato confere com o banco real (veja abaixo) |
 | 3 — API genérica | **Feita em 06/12**: regras de acesso iguais às do Supabase, 6 visões no D1 (`0002_views.sql`, conferido em `d1_migrations`), testes das consultas das telas; Worker de ensaio republicado |
-| 4 — Tempo real e fotos | Próxima |
+| 4 — Tempo real e fotos | **Feita em 06/12**: avisos de mudança no D1 (`0003_changes.sql`, conferido em `d1_migrations`), imitação do `supabase.channel` (20 s), arquivos no R2 (`worker/storage.js`); Worker de ensaio republicado |
+| 5 — Funções e gatilhos | Próxima |
 
 ### O que a onda 2 descobriu
 
@@ -48,7 +49,17 @@ Versão 2 — 06/12/2026. Molde: a migração do Financeiro (`patrickramos1-a11y
 - **Índices.** As buscas por cliente, tarefa, auditoria, colaborador e data usam índice (EXPLAIN QUERY PLAN).
 - **Cuidado para a onda 4:** a visão de desempenho (`collaborator_performance_all_time`) cruza tarefas × pessoas e lê ~10 mil linhas por consulta. Com atualização a cada 15–30 s em várias telas abertas, isso pesa no limite diário de leituras da conta (5 milhões, somando todos os D1). A atualização automática deve olhar primeiro se algo mudou e só então reler.
 
-## Decisões do Patrick (06/12)
+### O que a onda 4 fez e descobriu
+
+- **Tempo real sem WebSocket.** Cada tabela que alguma tela acompanha (20 tabelas) ganhou gatilhos que somam 1 numa versão (`migrations/0003_changes.sql`). O app pergunta as versões a cada 20 s (`GET /rest/v1/_changes`), só com a aba visível e na hora em que a aba volta, e só avisa a tela da tabela que mudou. Custa ~1 linha lida por tabela por pergunta, em vez de reler as telas — resolve o cuidado da onda 3.
+  - A imitação fica em `src/integrations/supabase/pollingRealtime.ts` e só liga no build da Cloudflare. **As 14 telas não mudaram.**
+  - O histórico (`useActivityLogs`) recebe as linhas novas de verdade (`payload.new`), buscadas por data.
+  - Um teste confere que toda tabela usada em `postgres_changes` no `src/` tem os gatilhos; tela nova que acompanhar outra tabela faz o teste falhar.
+- **Arquivos no R2.** `worker/storage.js` faz o que o app usa: enviar (com e sem substituir), link assinado (HMAC, segredo `STORAGE_SIGNING_KEY` já configurado no Worker) e link público. Pastas como em produção: `collaborator-photos` e `pdf-reports` privadas, `backlog-files` pública.
+- **Achado (já é assim hoje):** a importação de PDF guarda um *link público* de uma pasta *privada*; em produção esse link responde "Bucket not found". Ou seja, o botão de abrir o PDF importado não funciona hoje. A migração mantém igual; corrigir é simples depois da virada (trocar por link assinado).
+- **Para a onda 6 (dados):** copiar os arquivos do Supabase para o R2 e trocar os endereços gravados no banco (`collaborators.photo_url` guarda link assinado do Supabase, que deixa de valer).
+- O número `0003` ficou com os avisos; os gatilhos de negócio da onda 5 vão para `0004_triggers.sql`.
+
 
 - Workers Paid (US$ 5/mês) **já assinado**.
 - Telas que hoje atualizam sozinhas: atualização a cada 15–30 s **serve**.

@@ -15,13 +15,17 @@ um **Worker** serve o app e uma API no mesmo formato do Supabase (`/rest/v1`).
 
 | Peça | O que faz |
 | --- | --- |
-| `worker/index.js` | Rotas: `/rest/v1/*`, `/auth/v1/*` (sempre "sem usuário") e o app (arquivos de `dist/`) |
+| `worker/index.js` | Rotas: `/rest/v1/*` (e `/rest/v1/_changes`, versões para o tempo real), `/auth/v1/*` (sempre "sem usuário"), `/storage/v1/object/*` e o app (arquivos de `dist/`) |
+| `worker/storage.js` | Fotos e PDFs no R2 (upload, link assinado, link público). Segredo: `STORAGE_SIGNING_KEY` |
 | `worker/rest.js` | Tradutor das consultas do `supabase-js` para o D1 (copiado do Financeiro) |
 | `worker/access.js` | Regras de acesso (o papel do RLS), lidas de `schema.generated.js` |
 | `worker/rpc.js` | As funções do Radar (`supabase.rpc`). Vazio até a onda 5 |
 | `worker/schema.generated.js` | Manifesto das tabelas (gerado — não editar à mão) |
 | `migrations/0001_schema.sql` | Tabelas e índices do D1 (gerado — não editar à mão) |
 | `migrations/0002_views.sql` | As 6 visões, traduzidas à mão do Postgres |
+| `migrations/0003_changes.sql` | Versões das tabelas acompanhadas pelas telas (tempo real por consulta) |
+| `migrations/0004_triggers.sql` | Gatilhos de negócio (onda 5, gerado) |
+| `../src/integrations/supabase/pollingRealtime.ts` | Imitação do `supabase.channel` (pergunta as versões a cada 20 s) |
 | `schema/supabase-base.sql` | Tabelas que o Lovable criou fora das migrações |
 | `schema/postgres-schema.json` | Retrato do Postgres tirado das migrações |
 | `schema/untranslated.json` | Regras de validação sem tradução no SQLite (o Worker confere) |
@@ -29,6 +33,7 @@ um **Worker** serve o app e uma API no mesmo formato do Supabase (`/rest/v1`).
 | `tests/d1-sqlite.mjs` | D1 de mentira (SQLite do Node) para os testes |
 | `tests/rest.test.mjs` | Consultas das telas e regras de acesso, pelo `supabase-js` |
 | `tests/views.test.mjs` | Visões do D1 = visões do Postgres (precisa de `PGLITE_MODULE`) |
+| `tests/realtime-storage.test.mjs` | Tempo real por consulta e arquivos no R2 |
 
 ## Testes
 

@@ -5,7 +5,7 @@
 //   uuid/text/enum/date/timestamptz/jsonb → TEXT  (enums ganham CHECK com a lista de valores)
 //   int4 → INTEGER · numeric → REAL · bool → INTEGER 0/1
 //   auth.users → auth_users · radar_team_private.X → radar_team_private_X
-// Gatilhos e regras de negócio NÃO vêm daqui: ficam em 0003_triggers.sql e no Worker.
+// Gatilhos e regras de negócio NÃO vêm daqui: ficam em 0004_triggers.sql e no Worker.
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -210,12 +210,12 @@ for (const view of snapshot.views) {
   };
 }
 
-// Gatilhos do Radar: cloudflare/schema/triggers.template.sql (onda 5), expandido para 0003_triggers.sql.
+// Gatilhos do Radar: cloudflare/schema/triggers.template.sql (onda 5), expandido para 0004_triggers.sql.
 try {
   const template = await readFile(path.join(root, 'cloudflare/schema/triggers.template.sql'), 'utf8');
   const triggers = template.replaceAll('{{now}}', NOW_SQL);
   if (/\{\{/.test(triggers)) throw new Error('Marcador sem expansão no modelo de gatilhos');
-  await writeFile(path.join(root, 'cloudflare/migrations/0003_triggers.sql'),
+  await writeFile(path.join(root, 'cloudflare/migrations/0004_triggers.sql'),
     `-- Gerado por cloudflare/tools/generate-d1.mjs a partir de cloudflare/schema/triggers.template.sql — não editar à mão.
 ${triggers}`);
 } catch (error) {

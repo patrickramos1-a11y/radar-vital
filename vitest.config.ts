@@ -13,7 +13,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     // These PGlite scripts run directly with Node; Vitest rewrites their file URLs on Windows.
-    exclude: [...configDefaults.exclude, "supabase/tests/**/*.test.mjs"],
+    exclude: [...configDefaults.exclude, "supabase/tests/**/*.test.mjs", "cloudflare/tests/**"],
     coverage: {
       reporter: ["text", "html"],
     },

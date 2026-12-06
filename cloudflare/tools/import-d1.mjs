@@ -6,7 +6,7 @@
 // O SQL de carga: (1) remove os gatilhos, para a cópia entrar exatamente como está no
 // Supabase (inclusive registros antigos que as travas novas não aceitariam e parcelas que
 // gerariam lançamentos em duplicidade); (2) insere tudo na ordem das chaves; (3) recria os
-// gatilhos de 0003_triggers.sql. Só para o D1 vazio; depois disso use sync-d1.mjs.
+// gatilhos de 0004_triggers.sql. Só para o D1 vazio; depois disso use sync-d1.mjs.
 // Sem --reset: no Financeiro apagar e regravar tudo estourou o limite da conta (lição de 11/2026).
 // Base: ramos-financeiro-2026/cloudflare/tools/import-d1.mjs.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -50,7 +50,7 @@ const literal = (table, column, value) => {
   if (typeof value === 'boolean') return value ? '1' : '0';
   return `'${String(value).replaceAll("'", "''")}'`;
 };
-const triggersFile = path.join(cloudflareDir, 'migrations/0003_triggers.sql');
+const triggersFile = path.join(cloudflareDir, 'migrations/0004_triggers.sql');
 const triggersSql = () => (existsSync(triggersFile) ? readFileSync(triggersFile, 'utf8') : '');
 const triggerNames = () => [...triggersSql().matchAll(/CREATE TRIGGER "([^"]+)"/g)].map((match) => match[1]);
 

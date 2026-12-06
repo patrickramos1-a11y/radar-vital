@@ -10,7 +10,7 @@
     "directory": "../dist",
     "binding": "ASSETS",
     // A API (/auth/v1, /rest/v1) passa pelo Worker; o resto são os arquivos do app.
-    "run_worker_first": ["/auth/v1/*", "/rest/v1/*"],
+    "run_worker_first": ["/auth/v1/*", "/rest/v1/*", "/storage/v1/*"],
     "not_found_handling": "single-page-application"
   },
   "d1_databases": [
