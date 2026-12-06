@@ -28,7 +28,14 @@ if (!dirArg || !(flags.includes('--remote') || flags.includes('--local'))) {
 const dir = path.resolve(dirArg);
 const target = flags.includes('--remote') ? '--remote' : '--local';
 const manifest = JSON.parse(readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-const exported = Object.keys(manifest.tables).filter((table) => TABLES[table]);
+// Views (resumos calculados) não são tabelas no D1, como em import-d1.mjs.
+const exported = Object.keys(manifest.tables).filter((table) => TABLES[table] && !TABLES[table].view);
+// Links trocados por copy-files.mjs (rodar antes, na mesma pasta): sem isso a sincronização voltaria
+// fotos e logos para o Storage do Supabase (e logo embutido acima de 2 MB não cabe no D1).
+const mapFile = path.join(dir, 'files-map.json');
+const filesMap = existsSync(mapFile) ? JSON.parse(readFileSync(mapFile, 'utf8')) : {};
+const withFiles = (table, row) => (filesMap[table]?.[row.id] ? { ...row, ...filesMap[table][row.id] } : row);
+const pointsToSupabaseFile = (value) => typeof value === 'string' && (/\/storage\/v1\/object\//.test(value) && /supabase\.co/.test(value) || value.startsWith('data:image'));
 
 const wrangler = process.env.WRANGLER || path.resolve(cloudflareDir, '../../Plano-mestre/node_modules/.bin/wrangler');
 const wranglerBin = existsSync(`${wrangler}.exe`) ? `${wrangler}.exe` : wrangler;
@@ -89,12 +96,20 @@ const summary = [];
 // Referências circulares (ex.: lançamento ↔ item de fatura): a coluna entra vazia no INSERT
 // e é preenchida depois que as duas pontas existem — mesma regra da carga completa.
 const processed = new Set();
+let knownAuth = null;
 
 for (const table of tables) {
   const keys = keyOf(table);
   const keyOfRow = (row, fromD1) => keys.map((c) => (fromD1 ? literalFromD1 : literal)(table, c, row[c])).join('|');
   const where = (row) => keys.map((c) => `"${c}" = ${literal(table, c, row[c])}`).join(' AND ');
-  const fresh = JSON.parse(readFileSync(path.join(dir, `${table}.json`), 'utf8'));
+  const fresh = JSON.parse(readFileSync(path.join(dir, `${table}.json`), 'utf8')).map((row) => withFiles(table, row));
+  const stray = fresh.find((row) => Object.values(row).some(pointsToSupabaseFile));
+  if (stray) throw new Error(`${table} ${stray.id ?? ''}: arquivo ainda no Supabase. Rode copy-files.mjs nesta pasta antes.`);
+  // Contas citadas que ainda não existem no D1 (auth.users não sai pela chave pública): conta vazia, como na carga.
+  for (const fk of TABLES[table].fks.filter((f) => f.refTable === 'auth_users')) {
+    knownAuth ??= new Set(d1('SELECT id FROM "auth_users"').map((r) => r.id));
+    for (const row of fresh) if (row[fk.columns[0]] && !knownAuth.has(row[fk.columns[0]]) && knownAuth.add(row[fk.columns[0]])) inserts.push(`INSERT OR IGNORE INTO "auth_users" ("id", "email") VALUES (${literal('auth_users', 'id', row[fk.columns[0]])}, ${literal('auth_users', 'email', `legado-${row[fk.columns[0]]}@radar.invalid`)});`);
+  }
   const current = new Map(d1(`SELECT * FROM "${table}"`).map((row) => [keyOfRow(row, true), row]));
   const deferred = TABLES[table].fks
     .filter((fk) => fk.columns.length === 1 && (fk.refTable === table || !processed.has(fk.refTable)) && exported.includes(fk.refTable))
