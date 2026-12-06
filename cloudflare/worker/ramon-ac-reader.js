@@ -13,6 +13,7 @@ export class RamonAccessError extends Error {
 }
 
 const deny = (status, code) => { throw new RamonAccessError(status, code); };
+const allowedExecutors = new Set(['gestao', 'principal', 'agendado']);
 const bearerPattern = /^Bearer ([A-Za-z0-9._~+\/=-]{1,8192})$/i;
 
 export function createRamonAcReader({ db, validateBearer, issuer, audience }) {
@@ -39,7 +40,7 @@ export function createRamonAcReader({ db, validateBearer, issuer, audience }) {
     if (!claims || claims.issuer !== issuer || claims.audience !== audience ||
         typeof claims.subject !== 'string' || !claims.subject ||
         !Number.isFinite(claims.expiresAt) || claims.expiresAt <= Date.now() / 1000 ||
-        !['gestao', 'agendado'].includes(claims.executor)) deny(401, 'oauth_invalid');
+        !allowedExecutors.has(claims.executor)) deny(401, 'oauth_invalid');
     if (!Array.isArray(claims.scopes) || !claims.scopes.includes('mcp:read')) {
       deny(403, 'oauth_read_scope_required');
     }
