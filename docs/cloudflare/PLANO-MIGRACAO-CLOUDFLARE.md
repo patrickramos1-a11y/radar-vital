@@ -30,9 +30,14 @@ Endereço: https://radar-vital.patrickramos1-a11y.workers.dev — dados reais co
 
 **Achado:** o Worker responde `/rest/v1` mesmo sem a chave pública (o Supabase pede a chave). A chave já vai dentro do site, então a exposição prática é a mesma de hoje; entra junto com "exigir a sessão do PIN no Worker", depois da virada.
 
+**Ensaio aprovado pelo Patrick em 06/12** ("pode virar"; entrou com o PIN: a ponte criou a conta e a sessão no D1). Antes de virar, ele escolheu levar o Ramon para o Worker.
+
 **Pendências antes da onda 8 (virada):**
-- Caminho próprio para o login do Ramon por OAuth (hoje usa o login do Supabase).
-- Decidir se copia as tabelas que a chave pública não lê (alertas privados do Ramon, Plano Mestre pessoal) — exige uma chave de serviço do Supabase, só para leitura.
+- ~~Ramon pela rota com token~~ **feito 06/12**: `/functions/v1/ramon-alerts` no Worker (`worker/ramon.js`), mesmas validações da função do Supabase; `ramon_lookup_clients` e `ramon_upsert_alert` em `worker/rpc-ramon.js`, fora da API pública, comparadas com o Postgres em `tests/parity-ramon.test.mjs` (o teste pega mudanças nas regras de histórico e de unidade). Falta o segredo `RAMON_API_TOKEN` no Worker e trocar endereço e token na Ação do Ramon no ChatGPT, na virada.
+- ~~`api/radar-team.ts`~~: não precisa; a tela de alertas já chama `radar_team_client_alerts_*` pelo `supabase.rpc`, que o Worker atende.
+- **Tabelas privadas** (alertas do Ramon, administradores, PINs, OAuth): o esquema `radar_team_private` não sai pela API, nem com chave de serviço. Caminho sem passar senha: o Patrick roda `cloudflare/tools/export-private.sql` no SQL Editor do Supabase, baixa como JSON em `cloudflare/export/privado.json`, e `node cloudflare/tools/import-private.mjs cloudflare/export/privado.json --remote` carrega (atualiza pela chave; pode repetir até a virada, nunca depois). Testado de ponta a ponta em `tests/import-private.test.mjs`.
+- **Ramon por OAuth (conector MCP)**: depende do login do Supabase. A cópia mostra se há autorização ativa (`ramon_oauth_grants`); se houver, decidir o caminho antes de desligar o Supabase.
+- Páginas `/integracoes/*` (login do OAuth) não funcionam no build da Cloudflare (`integrationClient` recebe `same-origin`); ficam com o item acima.
 - Atualizar o `package-lock.json` (`bcryptjs`).
 
 ### O que a onda 2 descobriu
