@@ -225,9 +225,10 @@ ${triggers}`);
 const access = buildAccess();
 for (const [table, rule] of Object.entries(access)) manifest[table].access = rule;
 for (const view of snapshot.views) manifest[view.table_name].access = { GET: { using: 'true', check: null }, POST: false, PATCH: false, DELETE: false };
-// Tabelas cujo updated_at era renovado por gatilho (update_updated_at_column) a cada UPDATE.
+// Tabelas cujo updated_at era renovado por gatilho (NEW.updated_at = now()) a cada UPDATE.
+const TOUCH = /EXECUTE FUNCTION (update_updated_at_column|update_clients_updated_at|update_collaborators_updated_at|touch_challenge_updated_at|touch_audit_updated_at|sync_task_operational_status|archive_master_plan_document)\(\)/;
 for (const trigger of snapshot.triggers) {
-  if (/EXECUTE FUNCTION update_updated_at_column\(\)/.test(trigger.def) && manifest[trigger.table_name]) manifest[trigger.table_name].touch = true;
+  if (/BEFORE (INSERT OR )?UPDATE/.test(trigger.def) && TOUCH.test(trigger.def) && manifest[trigger.table_name]) manifest[trigger.table_name].touch = true;
 }
 await writeFile(
   path.join(root, 'cloudflare/worker/schema.generated.js'),

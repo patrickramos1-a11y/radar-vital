@@ -46,6 +46,9 @@ export async function twins() {
   async function seed(table, rows) {
     const pgTable = table.startsWith('radar_team_private_') ? `radar_team_private.${table.slice('radar_team_private_'.length)}` : `public.${table}`;
     await pg.exec('set session_replication_role = replica');
+    // No D1, os gatilhos de negócio (0004) saem durante a carga e voltam depois.
+    const triggers = d1.raw.prepare("select name, sql from sqlite_master where type = 'trigger' and name not like '\\_changes\\_%' escape '\\'").all();
+    for (const { name } of triggers) d1.raw.exec(`drop trigger "${name}"`);
     for (const row of rows) {
       const columns = Object.keys(row);
       await pg.query(`insert into ${pgTable} (${columns.join(', ')}) values (${columns.map((_, i) => `$${i + 1}`).join(', ')})`,
@@ -53,6 +56,7 @@ export async function twins() {
       d1.raw.prepare(`insert into "${table}" (${columns.map((c) => `"${c}"`).join(', ')}) values (${columns.map(() => '?').join(', ')})`)
         .run(...columns.map((c) => toDb(table, c, row[c])));
     }
+    for (const { sql } of triggers) d1.raw.exec(sql);
     await pg.exec('set session_replication_role = origin');
   }
 

@@ -287,6 +287,20 @@ export async function selectRows(ctx, table, params, { method = 'GET', wantCount
 }
 
 // ---------- escrita ----------
+// Tabelas cuja linha é ajustada por gatilho AFTER (migrations/0004_triggers.sql): o RETURNING
+// do SQLite não vê o ajuste, então a resposta relê as linhas gravadas.
+const REREAD = new Set(['tasks', 'priorities', 'deliverables', 'challenges', 'master_plan_self_assessments']);
+// ensure_completed_deliverable_date (BEFORE no Postgres): a entrega concluída sem data ganha a
+// data antes do CHECK (completed_at IS NOT NULL) do D1.
+function deliverableDate(row) {
+  if (row.completed_at == null && (row.status ?? 'concluido') === 'concluido') row.completed_at = row.updated_at ?? row.created_at ?? nowTs();
+}
+async function reread(ctx, table, rows) {
+  if (!REREAD.has(table) || !rows.length) return rows;
+  const fresh = await ctx.all(`SELECT rowid AS "__rowid", * FROM ${quoteId(table)} WHERE rowid IN (SELECT value FROM json_each(?))`, JSON.stringify(rows.map((row) => row.__rowid)));
+  const byRowid = new Map(fresh.map((row) => [row.__rowid, row]));
+  return rows.map((row) => byRowid.get(row.__rowid)).filter(Boolean).map(({ __rowid, ...row }) => row);
+}
 async function fillDefaults(ctx, table, row) {
   const def = TABLES[table];
   if (def.pk.length === 1 && def.defaults[def.pk[0]] === 'uuid' && row[def.pk[0]] === undefined) row[def.pk[0]] = uuid();
@@ -299,12 +313,12 @@ function insertStatement(ctx, table, row, conflict) {
   const args = columns.map((column) => toDb(table, column, row[column]));
   if (conflict) {
     const target = conflict.columns.map((column) => assertColumn(table, column)).join(', ');
-    const updates = columns.filter((column) => !conflict.columns.includes(column) && column !== TABLES[table].pk[0]);
+    const updates = columns.filter((column) => !conflict.columns.includes(column) && column !== TABLES[table].pk[0] && !(TABLES[table].touch && column === 'updated_at'));
     const sets = updates.map((column) => `${quoteId(column)} = excluded.${quoteId(column)}`);
-    if (TABLES[table].touch && !updates.includes('updated_at')) sets.push(`"updated_at" = '${nowTs()}'`);
+    if (TABLES[table].touch) sets.push(`"updated_at" = '${nowTs()}'`);
     sql += conflict.ignore || !sets.length ? ` ON CONFLICT (${target}) DO NOTHING` : ` ON CONFLICT (${target}) DO UPDATE SET ${sets.join(', ')}`;
   }
-  return ctx.stmt(`${sql} RETURNING *`, ...args);
+  return ctx.stmt(`${sql} RETURNING ${REREAD.has(table) ? 'rowid AS "__rowid", ' : ''}*`, ...args);
 }
 
 export async function insertRows(ctx, table, body, { columnsParam = null, prefer = {}, onConflict = null } = {}) {
@@ -321,6 +335,7 @@ export async function insertRows(ctx, table, body, { columnsParam = null, prefer
       else if (prefer.missing !== 'default' && Array.isArray(body)) row[column] = null;
     }
     await fillDefaults(ctx, table, row);
+    if (table === 'deliverables') deliverableDate(row);
     await checkRow(ctx, table, row, 'POST');
     rows.push(row);
   }
@@ -328,7 +343,8 @@ export async function insertRows(ctx, table, body, { columnsParam = null, prefer
   const conflict = merge ? { columns: onConflict ? onConflict.split(',').map((name) => name.trim()) : TABLES[table].pk, ignore: prefer.resolution === 'ignore-duplicates' } : null;
   const statements = rows.map((row) => insertStatement(ctx, table, row, conflict));
   const results = await ctx.db.batch(statements);
-  return results.slice(0, statements.length).flatMap((result) => result.results || []).map((row) => fromDb(table, row));
+  const written = results.slice(0, statements.length).flatMap((result) => result.results || []);
+  return (await reread(ctx, table, written)).map((row) => fromDb(table, row));
 }
 
 export async function updateRows(ctx, table, params, body) {
@@ -344,16 +360,17 @@ export async function updateRows(ctx, table, params, body) {
   if (!before.length) return [];
   const values = { ...body };
   if (TABLES[table].touch) values.updated_at = nowTs();
+  if (table === 'deliverables' && 'completed_at' in values && values.completed_at == null) values.completed_at = values.updated_at;
   // WITH CHECK: cada linha resultante continua permitida ao usuário.
   for (const row of before) await checkRow(ctx, table, { ...fromDb(table, row), ...body }, 'PATCH');
   const setColumns = Object.keys(values);
   const statement = ctx.stmt(
-    `UPDATE ${quoteId(table)} SET ${setColumns.map((column) => `${quoteId(column)} = ?`).join(', ')} WHERE rowid IN (SELECT value FROM json_each(?)) RETURNING *`,
+    `UPDATE ${quoteId(table)} SET ${setColumns.map((column) => `${quoteId(column)} = ?`).join(', ')} WHERE rowid IN (SELECT value FROM json_each(?)) RETURNING ${REREAD.has(table) ? 'rowid AS "__rowid", ' : ''}*`,
     ...setColumns.map((column) => toDb(table, column, values[column])),
     JSON.stringify(before.map((row) => row.__rowid)),
   );
   const [result] = await ctx.db.batch([statement]);
-  return (result.results || []).map((row) => fromDb(table, row));
+  return (await reread(ctx, table, result.results || [])).map((row) => fromDb(table, row));
 }
 
 export async function deleteRows(ctx, table, params) {

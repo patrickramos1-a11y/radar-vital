@@ -163,7 +163,10 @@ async function deactivateCollaborator(ctx, { p_actor_id, p_collaborator_id }) {
     ctx.stmt('DELETE FROM master_plan_capability_development_plans WHERE collaborator_id = ?', p_collaborator_id),
     ctx.stmt(`UPDATE master_plan_responsibility_claims SET status = 'cancelled', decided_at = ?, decided_by = ?,
       decision_note = 'Perfil desativado; responsabilidade voltou a ficar pendente.' WHERE collaborator_id = ? AND status IN ('requested', 'approved')`, now, p_actor_id, p_collaborator_id),
+    // Rodava como dono (SECURITY DEFINER): passa pela guarda de identidade (0004_triggers.sql).
+    ctx.stmt("INSERT INTO _trigger_state (name) VALUES ('definer')"),
     ctx.stmt('UPDATE collaborators SET is_active = 0, updated_at = ? WHERE id = ? AND is_active = 1', now, p_collaborator_id),
+    ctx.stmt("DELETE FROM _trigger_state WHERE name = 'definer'"),
   ]);
   return undefined;
 }

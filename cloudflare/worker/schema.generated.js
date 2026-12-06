@@ -174,7 +174,8 @@ export const TABLES = {
    "POST": false,
    "PATCH": false,
    "DELETE": false
-  }
+  },
+  "touch": true
  },
  "audit_client_results": {
   "columns": {
@@ -244,7 +245,8 @@ export const TABLES = {
    "POST": false,
    "PATCH": false,
    "DELETE": false
-  }
+  },
+  "touch": true
  },
  "audit_criteria": {
   "columns": {
@@ -403,7 +405,8 @@ export const TABLES = {
    "POST": false,
    "PATCH": false,
    "DELETE": false
-  }
+  },
+  "touch": true
  },
  "challenge_completion_conditions": {
   "columns": {
@@ -815,7 +818,8 @@ export const TABLES = {
    "POST": false,
    "PATCH": false,
    "DELETE": false
-  }
+  },
+  "touch": true
  },
  "client_collaborator_assignments": {
   "columns": {
@@ -1196,7 +1200,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "collaborator_comments": {
   "columns": {
@@ -1257,7 +1262,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "collaborators": {
   "columns": {
@@ -1336,7 +1342,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "deliverable_items": {
   "columns": {
@@ -1465,7 +1472,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "deliverables": {
   "columns": {
@@ -1561,7 +1569,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "master_plan_capability_development_plans": {
   "columns": {
@@ -1818,7 +1827,8 @@ export const TABLES = {
    "POST": false,
    "PATCH": false,
    "DELETE": false
-  }
+  },
+  "touch": true
  },
  "master_plan_journey_events": {
   "columns": {
@@ -2645,7 +2655,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "pdf_client_aliases": {
   "columns": {
@@ -2843,7 +2854,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "pdf_metrics": {
   "columns": {
@@ -3019,7 +3031,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "profiles": {
   "columns": {
@@ -3091,7 +3104,8 @@ export const TABLES = {
     "using": null,
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "star_settlement_items": {
   "columns": {
@@ -3645,7 +3659,8 @@ export const TABLES = {
     "using": "true",
     "check": null
    }
-  }
+  },
+  "touch": true
  },
  "user_roles": {
   "columns": {

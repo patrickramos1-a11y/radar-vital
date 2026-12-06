@@ -8,6 +8,7 @@ import { STAR_RPC } from './rpc-stars.js';
 import { CHALLENGE_RPC } from './rpc-challenges.js';
 import { AUDIT_RPC } from './rpc-audits.js';
 import { MASTER_PLAN_RPC } from './rpc-master-plan.js';
+import { PRIORITY_RPC } from './rpc-priorities.js';
 
 // Funções que o papel anon NÃO pode executar no Supabase: mesma recusa aqui.
 const NO_ANON = [
@@ -23,6 +24,7 @@ export const RPC = {
   ...CHALLENGE_RPC,
   ...AUDIT_RPC,
   ...MASTER_PLAN_RPC,
+  ...PRIORITY_RPC,
   ...Object.fromEntries(NO_ANON.map((name) => [name, forbidden(name)])),
 };
 // O Radar não tem login do Supabase: tudo entra como anon, então toda função listada é pública.
