@@ -2,6 +2,7 @@
 // (PGlite, funções plpgsql originais) e o Worker + D1 em memória, chamado pelo supabase-js.
 // Os mesmos dados entram nos dois; cada chamada roda nos dois e o teste compara.
 // Precisa de PGLITE_MODULE (veja cloudflare/README.md).
+import { deepEqual } from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import worker from '../worker/index.js';
 import { sqliteD1 } from './d1-sqlite.mjs';
@@ -17,6 +18,8 @@ export function normalize(value) {
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, normalize(v)]));
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value)) return '<ts>';
   if (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)) return '<token>';
+  // Ids sorteados (os dos testes começam com 00000000-0000-4000-8000-).
+  if (typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) && !value.startsWith('00000000-0000-4000-8000-')) return '<uuid>';
   if (typeof value === 'bigint') return Number(value);
   return value;
 }
@@ -78,11 +81,24 @@ export async function twins() {
   // Mesmas linhas de uma tabela nos dois (ordem por chave), já normalizadas.
   async function rows(table, orderBy, columns = '*') {
     const pgTable = table.startsWith('radar_team_private_') ? `radar_team_private.${table.slice('radar_team_private_'.length)}` : `public.${table}`;
-    const pgRows = (await pg.query(`select ${columns} from ${pgTable} order by ${orderBy}`)).rows;
+    // date volta como texto e numeric como número (como a API devolve).
+    const pgRows = (await pg.query(`select ${columns} from ${pgTable} order by ${orderBy}`, [], { parsers: { 1082: (v) => v, 1700: Number } })).rows;
     const d1Rows = d1.raw.prepare(`select ${columns} from "${table}" order by ${orderBy}`).all().map((row) => fromDb(table, { ...row }));
     // Nas linhas, verdadeiro/falso vira 1/0 dos dois lados (o SQLite não tem booleano).
     const bits = (list) => list.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'boolean' ? Number(v) : v])));
     return { pg: normalize(bits(pgRows)), d1: normalize(bits(d1Rows)) };
   }
-  return { pg, d1, supabase, seed, call, rows, close: () => pg.close() };
+  // Chama nos dois e exige a mesma resposta (ou o mesmo erro).
+  async function same(name, args, label = name) {
+    const result = await call(name, args);
+    deepEqual(normalize(result.d1), normalize(result.pg), label);
+    return result;
+  }
+  // Mesmo estado de uma tabela nos dois.
+  async function sameRows(table, orderBy, columns = '*', label = table) {
+    const result = await rows(table, orderBy, columns);
+    deepEqual(result.d1, result.pg, label);
+    return result.pg;
+  }
+  return { pg, d1, supabase, seed, call, same, rows, sameRows, close: () => pg.close() };
 }

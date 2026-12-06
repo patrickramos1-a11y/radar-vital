@@ -4,6 +4,7 @@
 // função do Postgres. Conferidas nos testes parity-*.test.mjs contra o Postgres.
 import { PgError } from './core.js';
 import { PIN_RPC } from './rpc-pin.js';
+import { STAR_RPC } from './rpc-stars.js';
 
 // Funções que o papel anon NÃO pode executar no Supabase: mesma recusa aqui.
 const NO_ANON = [
@@ -15,6 +16,7 @@ const forbidden = (name) => async () => { throw new PgError(401, '42501', `permi
 
 export const RPC = {
   ...PIN_RPC,
+  ...STAR_RPC,
   ...Object.fromEntries(NO_ANON.map((name) => [name, forbidden(name)])),
 };
 // O Radar não tem login do Supabase: tudo entra como anon, então toda função listada é pública.
