@@ -57,7 +57,7 @@ export async function twins() {
     const types = Object.fromEntries((signatures.get(name) || '').split(',').filter(Boolean)
       .map((part) => part.trim().replace(/ DEFAULT .*$/, '').split(/\s+(.+)/)));
     const names = Object.keys(args);
-    const params = names.map((arg) => (args[arg] != null && /json/.test(types[arg]) ? JSON.stringify(args[arg]) : Array.isArray(args[arg]) ? `{${args[arg].join(',')}}` : args[arg]));
+    const params = names.map((arg) => (args[arg] != null && /json/.test(types[arg]) ? JSON.stringify(args[arg]) : Array.isArray(args[arg]) ? `{${args[arg].map((v) => (v == null ? 'NULL' : `"${String(v).replace(/["\\]/g, '\\$&')}"`)).join(',')}}` : args[arg]));
     // Funções rodam como no Supabase pelo papel anon: sem EXECUTE, recusa; com, roda como dono.
     if (!anonExec.has(name)) return { ok: false, message: `permission denied for function ${name}` };
     try {
