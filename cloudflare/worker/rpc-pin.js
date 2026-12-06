@@ -1,0 +1,212 @@
+// Acesso por PIN e alertas da equipe (radar_team_*), traduzidos de plpgsql.
+// Fonte: funções public.radar_team_* e radar_team_private.* do Postgres (veja a lista em
+// docs/cloudflare/PLANO-MIGRACAO-CLOUDFLARE.md). Conferidas em tests/parity-pin.test.mjs.
+// Diferenças de forma (mesmo comportamento):
+//   - token_hash: sha256 em hexadecimal (no Postgres era bytea);
+//   - PIN: bcrypt custo 10, como o crypt(..., gen_salt('bf',10)) do pgcrypto — hashes antigos valem.
+import bcrypt from 'bcryptjs';
+import { nowTs, fromDb, raise } from './core.js';
+
+const P = 'radar_team_private_';
+const TOKEN = /^[0-9a-f]{64}$/;
+const later = (ts, now = Date.now()) => ts != null && Date.parse(ts) > now;
+const addMs = (ms) => new Date(Date.now() + ms).toISOString().replace('Z', '+00:00');
+const utcToday = () => new Date().toISOString().slice(0, 10);
+
+export async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+const randomHex = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+// radar_team_private.session_collaborator: colaborador ativo da sessão válida, ou null.
+export async function sessionCollaborator(ctx, token) {
+  if (typeof token !== 'string' || !TOKEN.test(token)) return null;
+  const row = await ctx.first(
+    `SELECT c.id, c.name, s.expires_at FROM ${P}sessions s
+     JOIN ${P}pin_accounts a ON a.collaborator_id = s.collaborator_id AND a.enabled = 1
+     JOIN collaborators c ON c.id = s.collaborator_id AND c.is_active = 1
+     WHERE s.token_hash = ?`, await sha256Hex(token));
+  return row && later(row.expires_at) ? row : null;
+}
+const isTeamAdmin = async (ctx, id) => Boolean(await ctx.first("SELECT 1 AS ok FROM collaborators WHERE id = ? AND role = 'admin'", id));
+const isAlertAdmin = async (ctx, id) => Boolean(await ctx.first(`SELECT 1 AS ok FROM ${P}alert_admins WHERE collaborator_id = ?`, id));
+
+// PIN fraco: todos os dígitos iguais ou sequência crescente/decrescente.
+const weakPin = (pin) => /^(\d)\1+$/.test(pin) || '01234567890123456789'.includes(pin) || '98765432109876543210'.includes(pin);
+
+// Ponte da virada (onda 6): os PINs ficam no Supabase antigo (esquema privado, fora da cópia).
+// Quem ainda não tem conta de PIN no D1 tem o PIN conferido uma vez lá; se o Supabase aceitar,
+// o mesmo PIN vira hash bcrypt aqui e o login segue normal. Sem resposta, nega: nunca vira
+// "primeiro acesso" (seria cadastrar PIN novo para qualquer um). Conta zerada pelo admin já existe
+// no D1, então cadastra PIN novo sem passar aqui. Desligar: apagar LEGACY_SUPABASE_URL/KEY.
+async function legacyEnter(ctx, collaborator, pin) {
+  const { LEGACY_SUPABASE_URL: base, LEGACY_SUPABASE_KEY: key } = ctx.env;
+  const call = (fn, body) => fetch(`${base.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, {
+    method: 'POST', headers: { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  let answer;
+  try {
+    const response = await call('radar_team_pin_enter', { p_collaborator: collaborator, p_pin: pin });
+    if (!response.ok) return { ok: false };
+    answer = await response.json();
+  } catch {
+    return { ok: false };
+  }
+  if (!answer?.ok) return { ok: false, ...('blocked' in (answer ?? {}) ? { blocked: answer.blocked } : {}), ...(answer?.weak ? { weak: true } : {}) };
+  if (answer.token) await call('radar_team_pin_exit', { p_token: answer.token }).catch(() => {}); // não deixa sessão aberta lá
+  await ctx.run(`INSERT INTO ${P}pin_accounts (collaborator_id, pin_hash) VALUES (?, ?) ON CONFLICT (collaborator_id) DO NOTHING`, collaborator, await bcrypt.hash(pin, 10));
+  return null;
+}
+
+async function pinEnter(ctx, { p_collaborator, p_pin, p_code = null }) {
+  if (p_pin == null || !/^[0-9]{4,8}$/.test(p_pin) || p_code != null) return { ok: false };
+  if (!(await ctx.first('SELECT 1 AS ok FROM collaborators WHERE id = ? AND is_active = 1', p_collaborator))) return { ok: false };
+  if (ctx.env?.LEGACY_SUPABASE_URL && ctx.env?.LEGACY_SUPABASE_KEY
+    && !(await ctx.first(`SELECT 1 AS ok FROM ${P}pin_accounts WHERE collaborator_id = ?`, p_collaborator))) {
+    const refused = await legacyEnter(ctx, p_collaborator, p_pin);
+    if (refused) return refused;
+  }
+  await ctx.run(`INSERT INTO ${P}pin_accounts (collaborator_id) VALUES (?) ON CONFLICT (collaborator_id) DO NOTHING`, p_collaborator);
+  const account = await ctx.first(`SELECT * FROM ${P}pin_accounts WHERE collaborator_id = ?`, p_collaborator);
+  const now = Date.now();
+  const blocked = account.blocked_until == null ? null : later(account.blocked_until, now);
+  if (!account.enabled || blocked) return { ok: false, blocked };
+  if (account.pin_hash == null) {
+    if (weakPin(p_pin)) return { ok: false, weak: true };
+    await ctx.run(`UPDATE ${P}pin_accounts SET pin_hash = ?, enrollment_hash = NULL, enrollment_expires_at = NULL, failures = 0, blocked_until = NULL WHERE collaborator_id = ?`,
+      await bcrypt.hash(p_pin, 10), p_collaborator);
+  } else if (!(await bcrypt.compare(p_pin, account.pin_hash))) {
+    const failures = account.blocked_until != null && !later(account.blocked_until, now) ? 1 : account.failures + 1;
+    await ctx.run(`UPDATE ${P}pin_accounts SET failures = ?, blocked_until = ? WHERE collaborator_id = ?`,
+      failures, account.failures >= 4 ? addMs(15 * 60_000) : null, p_collaborator);
+    return { ok: false };
+  }
+  const token = randomHex(32);
+  await ctx.db.batch([
+    ctx.stmt(`UPDATE ${P}pin_accounts SET failures = 0, blocked_until = NULL WHERE collaborator_id = ?`, p_collaborator),
+    ctx.stmt(`INSERT INTO ${P}sessions (token_hash, collaborator_id, expires_at) VALUES (?, ?, ?)`, await sha256Hex(token), p_collaborator, addMs(30 * 86_400_000)),
+  ]);
+  return { ok: true, token, collaborator_id: p_collaborator };
+}
+
+async function pinExit(ctx, { p_token }) {
+  if (typeof p_token === 'string' && TOKEN.test(p_token)) await ctx.run(`DELETE FROM ${P}sessions WHERE token_hash = ?`, await sha256Hex(p_token));
+  return undefined; // RETURNS void
+}
+
+async function pinSession(ctx, { p_token }) {
+  const session = await sessionCollaborator(ctx, p_token);
+  return session ? { ok: true, collaborator_id: session.id } : { ok: false };
+}
+
+async function pinStatus(ctx, { p_token }) {
+  const session = await sessionCollaborator(ctx, p_token);
+  if (!session || !(await isTeamAdmin(ctx, session.id))) return { ok: false };
+  const rows = await ctx.all(`SELECT c.id, c.name, a.pin_hash, a.blocked_until FROM collaborators c
+    LEFT JOIN ${P}pin_accounts a ON a.collaborator_id = c.id WHERE c.is_active = 1 ORDER BY c.name`);
+  const now = Date.now();
+  return { ok: true, people: rows.map((row) => ({ collaborator_id: row.id, name: row.name, has_pin: row.pin_hash != null, blocked: later(row.blocked_until, now) })) };
+}
+
+async function pinReset(ctx, { p_token, p_collaborator }) {
+  const session = await sessionCollaborator(ctx, p_token);
+  if (!session || !(await isTeamAdmin(ctx, session.id))) return { ok: false };
+  await ctx.db.batch([
+    ctx.stmt(`UPDATE ${P}pin_accounts SET pin_hash = NULL, failures = 0, blocked_until = NULL, enrollment_hash = NULL, enrollment_expires_at = NULL WHERE collaborator_id = ?`, p_collaborator),
+    ctx.stmt(`DELETE FROM ${P}sessions WHERE collaborator_id = ?`, p_collaborator),
+    ctx.stmt(`INSERT INTO activity_logs (user_name, action_type, entity_type, entity_id, entity_name, description)
+      SELECT a.name, 'pin_reset', 'collaborator', t.id, t.name, 'PIN de acesso redefinido por ' || a.name
+      FROM collaborators a, collaborators t WHERE a.id = ? AND t.id = ?`, session.id, p_collaborator),
+  ]);
+  return { ok: true };
+}
+
+async function alertsRead(ctx, { p_token }) {
+  const session = await sessionCollaborator(ctx, p_token);
+  if (!session) return { ok: false };
+  const alerts = await ctx.all(`SELECT * FROM ${P}alerts ORDER BY date_on IS NULL, date_on, updated_at DESC, external_key LIMIT 300`);
+  return { ok: true, collaborator_id: session.id, name: session.name, alerts: alerts.map((row) => fromDb(`${P}alerts`, row)) };
+}
+
+async function clientAlertsRead(ctx, { p_token }) {
+  const session = await sessionCollaborator(ctx, p_token);
+  if (!session) return { ok: false };
+  const admin = await isAlertAdmin(ctx, session.id);
+  const rows = await ctx.all(`SELECT * FROM ${P}client_alerts a WHERE a.review_state <> 'discarded' AND (? OR (a.review_state = 'published'
+      AND a.client_id IN (SELECT x.client_id FROM ${P}alert_client_access x WHERE x.collaborator_id = ?)))
+    ORDER BY a.is_historical, a.original_date DESC LIMIT 400`, admin ? 1 : 0, session.id);
+  // jsonb_agg ordena de novo por (is_historical, original_date desc, updated_at desc).
+  rows.sort((a, b) => a.is_historical - b.is_historical || String(b.original_date).localeCompare(String(a.original_date)) || Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  const alerts = rows.map((row) => fromDb(`${P}client_alerts`, row)).map((a) => ({
+    id: a.id, client_id: a.client_id, client_name: a.client_name_reported, unit: a.unit, alert_type: a.alert_type, event_kind: a.event_kind,
+    summary: a.summary, original_date: a.original_date, status: a.status, proven_deadline: a.proven_deadline, deadline_evidence: a.deadline_evidence,
+    next_step: a.next_step, review_state: a.review_state, review_reason: a.review_reason, is_historical: a.is_historical, notify: a.notify, updated_at: a.updated_at,
+  }));
+  return { ok: true, is_admin: admin, alerts };
+}
+
+// radar_team_private.norm: sem acento, minúsculas, espaços simples.
+const ACCENTS = ['ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇáàâãäéèêëíìîïóòôõöúùûüç', 'AAAAAEEEEIIIIOOOOOUUUUCaaaaaeeeeiiiiooooouuuuc'];
+export const norm = (text) => [...String(text ?? '')].map((ch) => { const i = ACCENTS[0].indexOf(ch); return i < 0 ? ch : ACCENTS[1][i]; }).join('')
+  .toLowerCase().replace(/\s+/g, ' ').trim();
+
+// Gatilhos guard_client_alert (BEFORE) + audit_client_alert (AFTER) de client_alerts, em JS:
+// recebe a linha nova (e a antiga no UPDATE) e devolve os comandos para gravar as duas coisas.
+export async function writeClientAlert(ctx, row, old = null) {
+  const next = { ...row };
+  if (next.client_id != null && !(await ctx.first("SELECT 1 AS ok FROM clients WHERE id = ? AND is_active = 1 AND client_type = 'AC'", next.client_id))) {
+    throw raise('client_not_active_ac');
+  }
+  const confirmed = await ctx.first(`SELECT 1 AS ok FROM ${P}confirmed_client_units WHERE client_id = ? AND unit_normalized = ?`, next.client_id, norm(next.unit));
+  if (next.review_state !== 'discarded' && !confirmed) {
+    next.review_state = 'in_review';
+    next.review_reason = next.client_id == null ? 'client_not_confirmed' : 'unit_not_confirmed';
+  } else if (next.review_state !== 'discarded' && next.client_id != null) {
+    next.review_state = 'published';
+    next.review_reason = null;
+  }
+  if (next.original_date < utcToday()) next.is_historical = true;
+  if (next.review_state !== 'published' || next.is_historical) next.notify = false;
+  if (old) next.notify = false;
+  const table = `${P}client_alerts`;
+  const columns = Object.keys(next);
+  const values = columns.map((column) => (typeof next[column] === 'boolean' ? (next[column] ? 1 : 0) : next[column]));
+  const write = old
+    ? ctx.stmt(`UPDATE ${table} SET ${columns.map((c) => `"${c}" = ?`).join(', ')} WHERE id = ?`, ...values, old.id)
+    : ctx.stmt(`INSERT INTO ${table} (${columns.map((c) => `"${c}"`).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, ...values);
+  const event = ctx.stmt(`INSERT INTO ${P}client_alert_events (alert_id, operation, before_data, after_data) VALUES (?, ?, ?, ?)`,
+    next.id, old ? 'UPDATE' : 'INSERT', old ? JSON.stringify(old) : null, JSON.stringify(next));
+  return [write, event];
+}
+
+async function clientAlertReview(ctx, { p_token, p_id, p_action }) {
+  const session = await sessionCollaborator(ctx, p_token);
+  if (!session || !(await isAlertAdmin(ctx, session.id))) return { ok: false, error: 'forbidden' };
+  const raw = await ctx.first(`SELECT * FROM ${P}client_alerts WHERE id = ?`, p_id);
+  if (!raw) return { ok: false, error: 'not_found' };
+  const old = fromDb(`${P}client_alerts`, raw);
+  if (p_action === 'discard') {
+    await ctx.db.batch(await writeClientAlert(ctx, { ...old, review_state: 'discarded', notify: false, updated_at: nowTs() }, old));
+  } else if (p_action === 'confirm_unit') {
+    if (old.client_id == null || !(await ctx.first("SELECT 1 AS ok FROM clients WHERE id = ? AND is_active = 1 AND client_type = 'AC'", old.client_id))) {
+      return { ok: false, error: 'client_not_confirmed' };
+    }
+    await ctx.run(`INSERT INTO ${P}confirmed_client_units (client_id, unit_normalized) VALUES (?, ?) ON CONFLICT DO NOTHING`, old.client_id, norm(old.unit));
+    await ctx.db.batch(await writeClientAlert(ctx, { ...old, review_state: 'published', review_reason: null, updated_at: nowTs() }, old));
+  } else {
+    return { ok: false, error: 'invalid_action' };
+  }
+  return { ok: true };
+}
+
+export const PIN_RPC = {
+  radar_team_pin_enter: pinEnter,
+  radar_team_pin_exit: pinExit,
+  radar_team_session: pinSession,
+  radar_team_pin_status: pinStatus,
+  radar_team_pin_reset: pinReset,
+  radar_team_alerts_read: alertsRead,
+  radar_team_client_alerts_read: clientAlertsRead,
+  radar_team_client_alert_review: clientAlertReview,
+};
