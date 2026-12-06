@@ -21,7 +21,7 @@ import type {
 } from "@/types/audit";
 
 export function useAudits() {
-  const { currentUser } = useAuth();
+  const { currentUser, sessionToken } = useAuth();
   const currentUserName = actorName(currentUser);
   const [audits, setAudits] = useState<Audit[]>([]);
   const [items, setItems] = useState<AuditClientItem[]>([]);
@@ -140,21 +140,25 @@ export function useAudits() {
       notes?: string | null,
       assigneeId?: string | null,
     ) => {
-      const result = await supabase.rpc("update_audit_client_item_v2", {
+      if (!sessionToken) {
+        toast.error("Entre com seu PIN para atualizar a auditoria");
+        return false;
+      }
+      const result = await supabase.rpc("update_audit_client_item_v3", {
         p_item_id: itemId,
         p_status: status,
         p_notes: notes || null,
         p_assignee_id: assigneeId || null,
-        p_actor_name: currentUserName,
+        p_token: sessionToken,
       });
       if (result.error) {
         console.error("Error updating audit client:", result.error);
         const missingFunction =
           result.error.code === "PGRST202" ||
-          result.error.message.includes("update_audit_client_item_v2");
+          result.error.message.includes("update_audit_client_item_v3");
         toast.error(
           missingFunction
-            ? "Atualização do banco pendente: aplique a função de auditoria v2."
+            ? "Atualização do banco pendente: aplique a função de auditoria v3."
             : "Erro ao atualizar cliente da auditoria",
         );
         return false;
@@ -181,7 +185,7 @@ export function useAudits() {
       );
       return true;
     },
-    [currentUserName],
+    [sessionToken],
   );
 
   const closeAudit = useCallback(
@@ -244,12 +248,16 @@ export function useAudits() {
       notes?: string | null,
       evidenceUrl?: string | null,
     ) => {
-      const result = await supabase.rpc("update_audit_client_result", {
+      if (!sessionToken) {
+        toast.error("Entre com seu PIN para avaliar o critério");
+        return false;
+      }
+      const result = await supabase.rpc("update_audit_client_result_v2", {
         p_result_id: resultId,
         p_result: resultStatus,
         p_notes: notes || null,
         p_evidence_url: evidenceUrl || null,
-        p_actor_name: currentUserName,
+        p_token: sessionToken,
       });
       if (result.error) {
         console.error("Error updating audit criterion:", result.error);
@@ -260,7 +268,7 @@ export function useAudits() {
       toast.success("Critério atualizado");
       return true;
     },
-    [currentUserName, fetchAudits],
+    [fetchAudits, sessionToken],
   );
 
   const getItemsForAudit = useCallback(

@@ -550,3 +550,10 @@ Arquivos: TaskModal, useTasks, processModel, ProcessesTab, centralMetrics, Jackb
 Migrations: nenhuma.
 Testes: TypeScript, build, 297 testes Vitest aprovados (5 pulados) e lint dos arquivos alterados aprovados; teste OAuth isolado aprovado com Node. Lint geral conserva divida anterior (53 erros e 26 avisos fora dos arquivos alterados).
 Resultado: implementacao validada em branch separada; sem migrations. Publicacao depende de integracao em main e smoke test no dominio oficial.
+
+2026-12-04 - Situacao de auditoria por colaborador
+Resumo: situacao editavel por colaborador em auditoria ativa; somente Patrick pode passar a Concluida. Validada requer conclusao anterior; criterios que concluem automaticamente permanecem sob a sessao Patrick (D-030). O RPC novo deriva autor de sessao PIN verificada e preserva os demais campos para colaboradores comuns.
+Arquivos: Auditorias, useAudits, tipos Supabase, migrations Drizzle 0026 e 0027 e teste PGlite isolado.
+Migrations: 0026 cria RPCs protegidos e concessao privada; 0027 revoga os escritores legados apos o frontend novo entrar. Nenhuma aplicada ainda.
+Testes: teste PGlite de acesso, conclusao e revogacao aprovado; 297 testes Vitest aprovados (5 pulados), TypeScript, build e lint dos arquivos alterados aprovados. Lint geral conserva 53 erros e 26 avisos preexistentes fora dos arquivos alterados.
+Resultado: validado na branch fix/auditorias-status-colaboradores; aguardando backup, aplicacao sequencial das migrations e publicacao.
