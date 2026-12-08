@@ -10,6 +10,12 @@ Atualizado em: 2026-12-27
 - Banco: o D1 de produção já estava na migração 0010; nenhuma migração nova. O arquivo `supabase/migrations/20261208120000_pin_enrollment_visibility.sql` serve à equivalência dos testes; não foi aplicado no banco antigo.
 - O código no ar desde 2026-12-08 (migrações 0006 a 0010, Ramon e OAuth) estava fora da `main` e entrou junto nesta entrega.
 
+## Radar Vital — organização de alertas internos (EM REVISÃO)
+
+- Leitura individual por PIN verificado. Fixação e conclusão compartilhadas respeitam o acesso às carteiras AC ou a administração privada de alertas. Conclusão retira o pin sem alterar o registro de origem nem gerar notificações. Auditoria apenas nas mudanças efetivas.
+- A busca na interface cobre os registros carregados; a consulta mantém o limite de 400. Nenhum alerta acumulado foi gravado e nenhuma rotina foi modificada.
+- Migração D1 0011 aditiva, não aplicada em produção. Comparar com os artefatos ativos, integrar interface em branch de revisão e validar migração/releitura antes de publicar.
+
 ## Ramon — MCP privado OAuth (IMPLEMENTADO; ATIVACAO FINAL PENDENTE)
 
 - D-027: login separado autorizado, sem perfil adicional e sem substituir PIN.
