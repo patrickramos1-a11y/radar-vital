@@ -23,7 +23,7 @@ function mount() {
   return render(<QueryClientProvider client={client}><TeamAlerts /></QueryClientProvider>);
 }
 
-beforeEach(() => rpc.mockReset());
+beforeEach(() => { rpc.mockReset(); });
 afterEach(cleanup);
 
 describe("mural de alertas internos", () => {
