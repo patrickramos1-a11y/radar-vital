@@ -12,7 +12,7 @@ export default defineTool({
     client_id: z.string().uuid().nullable().optional().describe("UUID confirmado pela busca; omita se ainda não confirmado."),
     client_name: z.string().trim().min(1).max(140).describe("Nome exato do cliente."),
     unit: z.string().trim().min(1).max(140).describe("Filial ou instalação, nunca município; não confirmada fica em revisão."),
-    alert_type: z.enum(["notificacao", "vistoria", "protocolo", "emissao"]).describe("Tipo comprovado do evento."),
+    alert_type: z.enum(["notificacao", "vistoria", "protocolo", "emissao", "auto_infracao"]).describe("Tipo comprovado do evento."),
     event_kind: z.string().trim().min(1).max(60).describe("Evento estável: vistoria_agendada, vistoria_remarcada, vistoria_realizada, protocolo_realizado ou licenca_emitida."),
     process_ref: z.string().trim().min(1).max(120).describe("Referência estável do processo, sem dados pessoais."),
     summary: z.string().trim().min(1).max(1200).describe("Resumo sanitizado, sem e-mail completo, anexos, dados pessoais ou links privados."),
