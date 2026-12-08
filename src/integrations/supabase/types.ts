@@ -3571,6 +3571,10 @@ export type Database = {
         Args: { p_action: string; p_id: string; p_token: string }
         Returns: Json
       }
+      radar_team_client_alerts_progress: {
+        Args: { p_action: string; p_alert_id: string; p_token: string }
+        Returns: Json
+      }
       radar_team_client_alerts_read: {
         Args: { p_token: string }
         Returns: Json
