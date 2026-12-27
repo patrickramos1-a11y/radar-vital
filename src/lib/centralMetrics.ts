@@ -136,7 +136,8 @@ export function processWorkloadFor(
   const mine = name === null ? all : processesForAssignee(all, name);
   const todayKey = dateKey(today);
   const planned = mine.filter(process => isPlannedProcess(process, todayKey));
-  const active = mine.filter(process => !isPlannedProcess(process, todayKey));
+  const activeMine = name === null ? all : processesForAssignee(all, name, false, todayKey);
+  const active = activeMine.filter(process => !isPlannedProcess(process, todayKey));
   return {
     openProcesses: active.length,
     maximumProcesses: active.filter(process => isMaximumWeight(process.weight)).length,

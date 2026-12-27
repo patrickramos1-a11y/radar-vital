@@ -117,6 +117,16 @@ describe('processWorkloadFor', () => {
     expect(processWorkloadFor('Celine', tasks, today).openProcesses).toBe(1);
     expect(processWorkloadFor('Gabi', tasks, today).openProcesses).toBe(0);
   });
+
+  it('does not count another collaborator future period as active work', () => {
+    const recurring = [
+      task({ id: 'mother', recurrence: 'custom', assigned_to: ['Celine'] }),
+      task({ id: 'nov', parent_task_id: 'mother', recurrence_origin_id: 'mother', due_date: '2026-11-20', assigned_to: ['Celine'] }),
+      task({ id: 'dec', parent_task_id: 'mother', recurrence_origin_id: 'mother', due_date: '2026-12-11', assigned_to: ['Gabi'] }),
+    ];
+    expect(processWorkloadFor('Gabi', recurring, today).openProcesses).toBe(0);
+    expect(processWorkloadFor('Gabi', recurring, new Date(2026, 11, 1)).openProcesses).toBe(1);
+  });
 });
 
 describe('deliverableWeight', () => {

@@ -113,8 +113,8 @@ describe('ProcessesTab', () => {
     expect(screen.queryByText('Planejado')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Concluídos'));
-    fireEvent.click(screen.getByLabelText('Planejados'));
     expect(screen.getByText('Concluído')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Planejados' }));
     expect(screen.getByText('Planejado')).toBeInTheDocument();
   });
 
@@ -236,6 +236,38 @@ describe('ProcessesTab', () => {
     expect(screen.getByText(/Período atrasado|Próximo período/)).toBeInTheDocument();
   });
 
+  it('keeps future recurring periods out of the active view but available in search and the new views', () => {
+    const now = new Date();
+    const month = (offset: number) => {
+      const date = new Date(now.getFullYear(), now.getMonth() + offset, 11);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-11`;
+    };
+    const futureTitle = `Futuro período · ${month(1).slice(8, 10)}/${month(1).slice(5, 7)}/${month(1).slice(0, 4)}`;
+    renderTab({ tasks: [
+      task('Atual', { recurrence: 'custom' }),
+      task('Atual período', { parent_task_id: 'Atual', recurrence_origin_id: 'Atual', due_date: month(0) }),
+      task('Atual período futuro', { parent_task_id: 'Atual', recurrence_origin_id: 'Atual', due_date: month(1) }),
+      task('Futuro', { recurrence: 'custom' }),
+      task(futureTitle, { parent_task_id: 'Futuro', recurrence_origin_id: 'Futuro', due_date: month(1) }),
+    ] });
+    expect(screen.getByText('Atual')).toBeInTheDocument();
+    expect(screen.queryByText('Futuro')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar 1 etapa de Atual' }));
+    expect(screen.getByText('Atual período')).toBeInTheDocument();
+    expect(screen.queryByText('Atual período futuro')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Buscar processo ou cliente'), { target: { value: futureTitle.split(' · ')[1] } });
+    expect(screen.getByText('Futuro')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Buscar processo ou cliente'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Recorrentes' }));
+    expect(screen.getByText('Futuro')).toBeInTheDocument();
+    expect(screen.getByText('Atual período futuro')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Planejados' }));
+    expect(screen.getByText('Futuro')).toBeInTheDocument();
+    expect(screen.queryByText('Atual')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Volta em/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Próximo período/)).toBeInTheDocument();
+  });
+
   it('shows the follow-up comments inside the process and comments on it', async () => {
     const onComment = vi.fn(async () => true);
     renderTab({
@@ -250,6 +282,25 @@ describe('ProcessesTab', () => {
     fireEvent.change(within(dialog).getByLabelText('Acompanhamento'), { target: { value: 'Relatório revisado' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Registrar comentário' }));
     await waitFor(() => expect(onComment).toHaveBeenCalledWith({ taskId: 'Entregar relatório', clientId: client.id, clientName: client.name }, 'Relatório revisado'));
+  });
+
+  it('opens the latest follow-up comment beside the row and navigates dated history', () => {
+    renderTab({ onComment: vi.fn(async () => true), comments: [
+      { id: 'older', taskId: 'Entregar relatório', clientId: client.id, authorName: 'Celine', text: 'Primeiro contato', createdAt: '2026-11-20T10:00:00' },
+      { id: 'newer', taskId: 'Entregar relatório', clientId: client.id, authorName: 'Patrick', text: 'Documentos recebidos', createdAt: '2026-11-24T10:00:00' },
+    ] });
+    const trigger = screen.getByRole('button', { name: '2 comentários de acompanhamento' });
+    fireEvent.click(trigger);
+    const preview = screen.getByRole('region', { name: 'Comentário de acompanhamento de Entregar relatório' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(preview).getByText('Documentos recebidos')).toBeInTheDocument();
+    expect(within(preview).getByText(/Patrick · 24\/11\/26/)).toBeInTheDocument();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Comentário anterior' }));
+    expect(within(preview).getByText('Primeiro contato')).toBeInTheDocument();
+    expect(within(preview).getByText(/Celine · 20\/11\/26/)).toBeInTheDocument();
+    expect(within(preview).getByRole('button', { name: 'Comentário anterior' })).toBeDisabled();
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('region', { name: 'Comentário de acompanhamento de Entregar relatório' })).not.toBeInTheDocument();
   });
 
   it('lets the team view filter by person', () => {

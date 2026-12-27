@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDownWideNarrow, Check, Clock3, LayoutGrid, List, ListChecks, MessageSquarePlus, MessageSquareText, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from '@/components/icones';
+import { ArrowDownWideNarrow, Check, ChevronLeft, ChevronRight, Clock3, LayoutGrid, List, ListChecks, MessageSquarePlus, MessageSquareText, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from '@/components/icones';
 import type { Client } from '@/types/client';
 import type { Task } from '@/types/task';
-import { buildProcesses, compareProcesses, isPlannedProcess, isProcessOpen, maximumWeightProcesses, processesForAssignee, type Process } from '@/lib/processModel';
+import { buildProcesses, compareProcesses, isFuturePeriodStep, isPlannedProcess, isProcessOpen, isTaskActiveNow, maximumWeightProcesses, processesForAssignee, type Process } from '@/lib/processModel';
 import { DEFAULT_PROCESS_WEIGHT, MAXIMUM_PROCESS_WEIGHT, isMaximumWeight, type ProcessWeight } from '@/lib/processWeight';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,14 +48,17 @@ interface Props {
   onDeleteTask: (taskId: string, clientName?: string) => Promise<boolean>;
 }
 
-function ProcessRow({ process, client, tasks, rowIndex, responsibleList, canPlanMaximum, compact = false, startExpanded = false, comments, onComment, onEdit, onCreate, onToggleTask, onUpdateTask, onDeleteTask }: {
-  process: Process; client?: Client; tasks: Task[]; rowIndex: number; responsibleList: RespOption[]; canPlanMaximum: boolean; compact?: boolean; startExpanded?: boolean;
+function ProcessRow({ process, client, tasks, taskById, rowIndex, responsibleList, canPlanMaximum, compact = false, startExpanded = false, showFuturePeriods = false, comments, onComment, onEdit, onCreate, onToggleTask, onUpdateTask, onDeleteTask }: {
+  process: Process; client?: Client; tasks: Task[]; taskById: Map<string, Task>; rowIndex: number; responsibleList: RespOption[]; canPlanMaximum: boolean; compact?: boolean; startExpanded?: boolean;
+  showFuturePeriods?: boolean;
   /** Comentários do processo, do mais novo ao mais antigo; `undefined` quando a tela não mostra acompanhamento. */
   comments?: ProcessComment[]; onComment?: () => void;
   onEdit: () => void; onCreate: CreateProcess; onToggleTask: ToggleTask; onUpdateTask: UpdateTask; onDeleteTask: Props['onDeleteTask'];
 }) {
   const { task } = process;
   const [expanded, setExpanded] = useState(startExpanded);
+  useEffect(() => { if (startExpanded) setExpanded(true); }, [startExpanded]);
+  const [commentIndex, setCommentIndex] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const open = isProcessOpen(process);
@@ -63,9 +66,10 @@ function ProcessRow({ process, client, tasks, rowIndex, responsibleList, canPlan
   const scheduled = isPlannedProcess(process, today());
   const overdue = open && !scheduled && Boolean(process.dueDate && process.dueDate < today());
   const visual = weightVisual(process.weight);
-  const doneSteps = process.steps.filter(step => step.completed).length;
+  const visibleSteps = process.steps.filter(step => showFuturePeriods || !isFuturePeriodStep(step));
+  const doneSteps = visibleSteps.filter(step => step.completed).length;
   const participants = [...new Set(process.descendants
-    .filter(step => !step.completed && step.status !== 'cancelada')
+    .filter(step => !step.completed && step.status !== 'cancelada' && (showFuturePeriods || isTaskActiveNow(step, taskById)))
     .flatMap(step => step.assigned_to)
     .filter(name => !process.assignees.includes(name)))]
     .map(name => responsibleList.find(person => person.name === name) ?? { name, color: '#64748b', initials: name.slice(0, 2).toUpperCase() });
@@ -87,7 +91,7 @@ function ProcessRow({ process, client, tasks, rowIndex, responsibleList, canPlan
     if (window.confirm(message)) await onDeleteTask(task.id, clientName);
   };
 
-  return <article className={cn('relative border-b border-l-2 last:border-b-0', overdue ? 'border-l-red-600' : visual.borderClass)}>
+  return <article className={cn('relative border-b border-l-2 last:border-b-0', commentIndex !== null && 'md:grid md:grid-cols-[minmax(0,1fr)_minmax(230px,35%)]', overdue ? 'border-l-red-600' : visual.borderClass)}>
     <div className={cn('flex min-w-0 items-center gap-1.5 px-2 py-1.5', rowIndex % 2 ? 'bg-slate-50/70' : 'bg-white')}>
       <button
         type="button"
@@ -105,26 +109,26 @@ function ProcessRow({ process, client, tasks, rowIndex, responsibleList, canPlan
           {open ? <ProcessWeightPicker task={task} onUpdateTask={onUpdateTask} /> : <span className={cn('border px-1.5 py-0.5 font-semibold', visual.className)}>{visual.label}</span>}
           <RecurrenceBadge task={task} />
           {process.dueDate && <span className={cn('px-1.5 py-0.5', overdue ? 'bg-red-50 font-semibold text-red-700' : 'bg-sky-50 text-sky-700')}>{process.isRecurring ? (overdue ? 'Período atrasado · ' : 'Próximo período ') : (overdue ? 'Atrasado · ' : 'Vencimento ')}{formatDay(process.dueDate)}</span>}
-          {scheduled && <span className="bg-violet-50 px-1.5 py-0.5 font-medium text-violet-700">Volta em {formatDay(process.scheduledFor!)}</span>}
+          {scheduled && process.scheduledFor && <span className="bg-violet-50 px-1.5 py-0.5 font-medium text-violet-700">Volta em {formatDay(process.scheduledFor)}</span>}
           <AssigneePicker task={task} responsibleList={responsibleList} onUpdateTask={onUpdateTask} />
           {participants.length > 0 && <span className="flex -space-x-1" aria-label={`Também nas etapas: ${participants.map(person => person.name).join(', ')}`} title={`Também nas etapas: ${participants.map(person => person.name).join(', ')}`}>
             {participants.slice(0, 4).map(person => <span key={person.name} className="flex h-4 w-4 items-center justify-center rounded-full text-[7px] font-bold text-white ring-1 ring-white" style={{ backgroundColor: person.color }}>{person.initials}</span>)}
           </span>}
-          {comments && comments.length > 0 && <span className="inline-flex items-center gap-1 bg-sky-50 px-1.5 py-0.5 text-sky-700" title={`Último comentário em ${formatCommentDate(comments[0].createdAt)} por ${comments[0].authorName}`} aria-label={`${comments.length} ${comments.length === 1 ? 'comentário' : 'comentários'} de acompanhamento`}><MessageSquareText className="h-3 w-3" />{comments.length}</span>}
+          {comments && comments.length > 0 && <button type="button" onClick={() => setCommentIndex(index => index === null ? 0 : null)} aria-expanded={commentIndex !== null} className="inline-flex items-center gap-1 bg-sky-50 px-1.5 py-0.5 text-sky-700 hover:bg-sky-100" title={`Último comentário em ${formatCommentDate(comments[0].createdAt)} por ${comments[0].authorName}`} aria-label={`${comments.length} ${comments.length === 1 ? 'comentário' : 'comentários'} de acompanhamento`}><MessageSquareText className="h-3 w-3" />{comments.length}</button>}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         {open && (canPlanMaximum || !isMaximumWeight(process.weight)) && <WorkSchedule task={task} onUpdateTask={onUpdateTask} />}
         <span className="hidden sm:inline-flex"><TaskLinkAction task={task} onUpdateTask={onUpdateTask} /></span>
-        {process.steps.length > 0 && <button
+        {visibleSteps.length > 0 && <button
           type="button"
           onClick={() => setExpanded(value => !value)}
-          aria-label={`${expanded ? 'Recolher' : 'Mostrar'} ${process.steps.length} ${process.steps.length === 1 ? 'etapa' : 'etapas'} de ${task.title}`}
+          aria-label={`${expanded ? 'Recolher' : 'Mostrar'} ${visibleSteps.length} ${visibleSteps.length === 1 ? 'etapa' : 'etapas'} de ${task.title}`}
           aria-expanded={expanded}
-          title={`${doneSteps}/${process.steps.length} etapas`}
+          title={`${doneSteps}/${visibleSteps.length} etapas`}
           className={cn('inline-flex h-7 shrink-0 items-center gap-1 border px-1.5 text-[10px] font-bold transition-colors', expanded ? 'border-indigo-500 bg-indigo-600 text-white' : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:border-indigo-400 hover:bg-indigo-100')}
         >
-          <ListChecks className="h-3.5 w-3.5" />{doneSteps}/{process.steps.length}
+          <ListChecks className="h-3.5 w-3.5" />{doneSteps}/{visibleSteps.length}
         </button>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><button type="button" title="Mais ações" aria-label={`Mais ações do processo ${task.title}`} className="p-1.5 text-muted-foreground hover:bg-muted"><MoreHorizontal className="h-4 w-4" /></button></DropdownMenuTrigger>
@@ -136,9 +140,22 @@ function ProcessRow({ process, client, tasks, rowIndex, responsibleList, canPlan
         </DropdownMenu>
       </div>
     </div>
-    {expanded && <div className="bg-white px-3 pb-3 sm:px-4">
+    {comments && commentIndex !== null && comments.length > 0 && <div className="flex min-w-0 justify-end bg-sky-50/40 px-2 py-1.5 md:border-l md:border-sky-200">
+      <div className="flex min-w-0 w-full items-start gap-2 border-l-2 border-sky-300 bg-white px-2 py-1.5 text-[11px] sm:max-w-[75%] md:max-w-none" role="region" aria-label={`Comentário de acompanhamento de ${task.title}`}>
+        <div className="min-w-0 flex-1">
+          <p className="whitespace-pre-wrap break-words text-slate-800">{(comments[commentIndex] ?? comments[0]).text}</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">{(comments[commentIndex] ?? comments[0]).authorName} · {formatCommentDate((comments[commentIndex] ?? comments[0]).createdAt)}</p>
+        </div>
+        {comments.length > 1 && <div className="flex shrink-0 items-center gap-0.5 text-[10px] text-muted-foreground">
+          <button type="button" onClick={() => setCommentIndex(index => Math.min((index ?? 0) + 1, comments.length - 1))} disabled={commentIndex >= comments.length - 1} aria-label="Comentário anterior" className="p-1 hover:bg-sky-50 disabled:opacity-30"><ChevronLeft className="h-3.5 w-3.5" /></button>
+          <span>{Math.min(commentIndex + 1, comments.length)}/{comments.length}</span>
+          <button type="button" onClick={() => setCommentIndex(index => Math.max((index ?? 0) - 1, 0))} disabled={commentIndex === 0} aria-label="Comentário seguinte" className="p-1 hover:bg-sky-50 disabled:opacity-30"><ChevronRight className="h-3.5 w-3.5" /></button>
+        </div>}
+      </div>
+    </div>}
+    {expanded && <div className="bg-white px-3 pb-3 sm:px-4 md:col-span-2">
       {task.description && <p className="mb-2 whitespace-pre-line text-xs text-muted-foreground">{task.description}</p>}
-      <StepList parentId={task.id} tasks={tasks} clientName={clientName} responsibleList={responsibleList} onToggle={onToggleTask} onUpdateTask={onUpdateTask} />
+      <StepList parentId={task.id} tasks={tasks} clientName={clientName} responsibleList={responsibleList} onToggle={onToggleTask} onUpdateTask={onUpdateTask} showFuturePeriods={showFuturePeriods} />
       {open && <form className="mt-2 flex gap-2" onSubmit={event => { event.preventDefault(); void addStep(); }}>
         <Input value={draft} onChange={event => setDraft(event.target.value)} placeholder="Nova etapa" aria-label={`Nova etapa para ${task.title}`} className="h-8 text-xs" />
         <Button type="submit" size="sm" variant="outline" disabled={!draft.trim() || saving} title="Adicionar etapa" aria-label="Adicionar etapa"><Plus className="h-4 w-4" /></Button>
@@ -181,14 +198,15 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
  */
 export function ProcessesTab({ collaborator, color, isTeamView, tasks, clients, responsibleList, allowCollaboratorFilter = false, canPlanMaximum = true, initialClientId, initialView = 'processes', section = 'all', comments, onComment, onCreate, onCreateFollowUp, onToggleTask, onUpdateTask, onDeleteTask }: Props) {
   const [chosenView, setView] = useState<ProcessView>(initialView);
-  const view: ProcessView = section === 'all' ? chosenView : 'processes';
+  const [chosenSection, setSection] = useState<ProcessSection>('all');
+  const activeSection = section === 'all' ? chosenSection : section;
+  const view: ProcessView = activeSection === 'all' ? chosenView : 'processes';
   const [sortMode, setSortMode] = useState<SortMode>('weight');
   const [search, setSearch] = useState('');
   const [clientFilter, setClientFilter] = useState(initialClientId || 'all');
   const defaultPerson = isTeamView ? 'all' : collaborator;
   const [collaboratorFilter, setCollaboratorFilter] = useState(defaultPerson);
   const [showCompleted, setShowCompleted] = useState(false);
-  const [showPlanned, setShowPlanned] = useState(false);
   const [quickClientId, setQuickClientId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
@@ -196,6 +214,7 @@ export function ProcessesTab({ collaborator, color, isTeamView, tasks, clients, 
   useEffect(() => setCollaboratorFilter(defaultPerson), [defaultPerson]);
 
   const clientById = useMemo(() => new Map(clients.map(client => [client.id, client])), [clients]);
+  const taskById = useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks]);
   const allProcesses = useMemo(() => buildProcesses(tasks), [tasks]);
   const [commenting, setCommenting] = useState<Process | null>(null);
   const byProcess = useMemo(
@@ -204,20 +223,20 @@ export function ProcessesTab({ collaborator, color, isTeamView, tasks, clients, 
   );
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('pt-BR');
+    const day = today();
     const byPerson = collaboratorFilter === 'all' || initialClientId
       ? allProcesses
-      : processesForAssignee(allProcesses, collaboratorFilter);
-    const day = today();
+      : processesForAssignee(allProcesses, collaboratorFilter, activeSection !== 'all' || Boolean(query), day);
     const visible = byPerson.filter(process =>
       (showCompleted || isProcessOpen(process))
-      && (section === 'planned' ? isPlannedProcess(process, day) : section === 'recurring' ? process.isRecurring : (showPlanned || Boolean(query) || !isPlannedProcess(process, day)))
+      && (activeSection === 'planned' ? isPlannedProcess(process, day) : activeSection === 'recurring' ? process.isRecurring : (Boolean(query) || !isPlannedProcess(process, day)))
       && (clientFilter === 'all' || process.clientId === clientFilter)
-      && (!query || `${process.title} ${process.description || ''} ${clientById.get(process.clientId)?.name || ''}`.toLocaleLowerCase('pt-BR').includes(query)));
+      && (!query || `${process.title} ${process.description || ''} ${clientById.get(process.clientId)?.name || ''} ${process.descendants.map(step => `${step.title} ${step.due_date || ''}`).join(' ')}`.toLocaleLowerCase('pt-BR').includes(query)));
     const base = view === 'panel' ? maximumWeightProcesses(visible) : visible;
     return [...base].sort((a, b) => sortMode === 'oldest'
       ? a.createdAt.localeCompare(b.createdAt) || b.weight - a.weight
       : compareProcesses(a, b));
-  }, [allProcesses, collaboratorFilter, initialClientId, showCompleted, showPlanned, section, clientFilter, search, clientById, view, sortMode]);
+  }, [allProcesses, collaboratorFilter, initialClientId, showCompleted, activeSection, clientFilter, search, clientById, view, sortMode]);
   const groups = useMemo(() => {
     const byClient = new Map<string, Process[]>();
     filtered.forEach(process => byClient.set(process.clientId || 'sem-cliente', [...(byClient.get(process.clientId || 'sem-cliente') || []), process]));
@@ -230,17 +249,17 @@ export function ProcessesTab({ collaborator, color, isTeamView, tasks, clients, 
   const openModal = (task: Task | null) => { setEditing(task); setModalOpen(true); };
   const one = filtered.length === 1;
   const kind = view === 'panel' ? ' de peso Máxima'
-    : section === 'planned' ? (one ? ' planejado' : ' planejados')
-      : section === 'recurring' ? (one ? ' que se repete' : ' que se repetem')
+    : activeSection === 'planned' ? (one ? ' planejado' : ' planejados')
+      : activeSection === 'recurring' ? (one ? ' que se repete' : ' que se repetem')
         : '';
   const summary = `${plural(filtered.length, 'processo', 'processos')}${kind} em ${plural(groups.length, 'cliente', 'clientes')}`;
   const emptyText = view === 'panel' ? 'Nenhum processo de peso Máxima para este filtro.'
-    : section === 'planned' ? 'Nenhum processo planejado para este filtro.'
-      : section === 'recurring' ? 'Nenhum processo que se repete para este filtro.'
+    : activeSection === 'planned' ? 'Nenhum processo planejado para este filtro.'
+      : activeSection === 'recurring' ? 'Nenhum processo que se repete para este filtro.'
         : 'Nenhum processo para este filtro.';
 
   const renderRows = (items: Process[], client?: Client) => <div className="min-w-0">
-    {items.map((process, rowIndex) => <ProcessRow key={process.id} process={process} client={client} tasks={tasks} rowIndex={rowIndex} responsibleList={responsibleList} canPlanMaximum={canPlanMaximum} compact={view === 'panel'} startExpanded={section === 'recurring'} comments={byProcess ? byProcess.get(process.id) ?? [] : undefined} onComment={onComment ? () => setCommenting(process) : undefined} onEdit={() => openModal(process.task)} onCreate={onCreate} onToggleTask={onToggleTask} onUpdateTask={onUpdateTask} onDeleteTask={onDeleteTask} />)}
+    {items.map((process, rowIndex) => <ProcessRow key={process.id} process={process} client={client} tasks={tasks} taskById={taskById} rowIndex={rowIndex} responsibleList={responsibleList} canPlanMaximum={canPlanMaximum} compact={view === 'panel'} startExpanded={activeSection === 'recurring'} showFuturePeriods={activeSection !== 'all' || Boolean(search.trim())} comments={byProcess ? byProcess.get(process.id) ?? [] : undefined} onComment={onComment ? () => setCommenting(process) : undefined} onEdit={() => openModal(process.task)} onCreate={onCreate} onToggleTask={onToggleTask} onUpdateTask={onUpdateTask} onDeleteTask={onDeleteTask} />)}
   </div>;
 
   return <div className="space-y-3">
@@ -255,15 +274,16 @@ export function ProcessesTab({ collaborator, color, isTeamView, tasks, clients, 
         <select aria-label="Filtrar cliente" value={clientFilter} onChange={event => setClientFilter(event.target.value)} className="filtro-r h-8 max-w-[190px] border bg-white px-2 text-xs"><option value="all">Todos os clientes</option>{clients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}</select>
         {allowCollaboratorFilter && <select aria-label="Filtrar responsável" value={collaboratorFilter} onChange={event => setCollaboratorFilter(event.target.value)} className="filtro-r h-8 max-w-[190px] border bg-white px-2 text-xs"><option value="all">Todos os responsáveis</option>{responsibleList.map(person => <option key={person.name} value={person.name}>{person.name}</option>)}</select>}
         <label className="filtro-r flex h-8 items-center gap-1 border px-2 text-[11px] text-muted-foreground"><input type="checkbox" checked={showCompleted} onChange={event => setShowCompleted(event.target.checked)} />Concluídos</label>
-        {section === 'all' && <label className="filtro-r flex h-8 items-center gap-1 border px-2 text-[11px] text-muted-foreground"><input type="checkbox" checked={showPlanned} onChange={event => setShowPlanned(event.target.checked)} />Planejados</label>}
         <Button size="sm" className="h-8" onClick={() => openModal(null)}><Plus className="mr-1 h-4 w-4" />Novo processo</Button>
       </div>
     </div>
-    <div className="flex items-center justify-between gap-3 border-b pb-2">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
       <p className="text-xs text-muted-foreground">{summary}</p>
-      {section === 'all' && <div className="grupo-r flex border" role="group" aria-label="Visão">
-        <button type="button" aria-pressed={view === 'processes'} onClick={() => setView('processes')} className={cn('inline-flex h-8 items-center gap-1 px-2 text-xs', view === 'processes' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600')}><List className="h-3.5 w-3.5" />Processos</button>
-        <button type="button" aria-pressed={view === 'panel'} onClick={() => setView('panel')} className={cn('inline-flex h-8 items-center gap-1 border-l px-2 text-xs', view === 'panel' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600')}><LayoutGrid className="h-3.5 w-3.5" />Painel</button>
+      {section === 'all' && <div className="grupo-r flex max-w-full overflow-x-auto border" role="group" aria-label="Visão">
+        <button type="button" aria-pressed={activeSection === 'all' && view === 'processes'} onClick={() => { setSection('all'); setView('processes'); }} className={cn('inline-flex h-8 items-center gap-1 px-2 text-xs', activeSection === 'all' && view === 'processes' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600')}><List className="h-3.5 w-3.5" />Processos</button>
+        <button type="button" aria-pressed={activeSection === 'all' && view === 'panel'} onClick={() => { setSection('all'); setView('panel'); }} className={cn('inline-flex h-8 items-center gap-1 border-l px-2 text-xs', activeSection === 'all' && view === 'panel' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600')}><LayoutGrid className="h-3.5 w-3.5" />Painel</button>
+        <button type="button" aria-pressed={activeSection === 'recurring'} onClick={() => setSection('recurring')} className={cn('inline-flex h-8 items-center border-l px-2 text-xs', activeSection === 'recurring' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600')}>Recorrentes</button>
+        <button type="button" aria-pressed={activeSection === 'planned'} onClick={() => setSection('planned')} className={cn('inline-flex h-8 items-center border-l px-2 text-xs', activeSection === 'planned' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600')}>Planejados</button>
       </div>}
     </div>
     {groups.length === 0 && <div className="border px-4 py-8 text-center text-sm text-muted-foreground">{emptyText}</div>}

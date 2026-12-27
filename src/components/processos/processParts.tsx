@@ -3,6 +3,7 @@ import { CalendarClock, Check, Circle, Clock3, ExternalLink, Link2, Plus, Repeat
 import type { Client } from '@/types/client';
 import type { Task } from '@/types/task';
 import { recurrenceLabel } from '@/lib/processRecurrence';
+import { isFuturePeriodStep } from '@/lib/processModel';
 import { PROCESS_WEIGHTS, type ProcessWeight } from '@/lib/processWeight';
 import { colorWithAlpha, daysOpen, formatDay, today, weightVisual } from '@/lib/processDisplay';
 import { Button } from '@/components/ui/button';
@@ -245,13 +246,13 @@ export function TaskLinkAction({ task, onUpdateTask }: { task: Task; onUpdateTas
 }
 
 /** Etapas de um processo, em qualquer nível. Concluídas ficam recolhidas. */
-export function StepList({ parentId, tasks, clientName, responsibleList, onToggle, onUpdateTask, depth = 0 }: {
+export function StepList({ parentId, tasks, clientName, responsibleList, onToggle, onUpdateTask, depth = 0, showFuturePeriods = false }: {
   parentId: string; tasks: Task[]; clientName: string; responsibleList: RespOption[];
-  onToggle: ToggleTask; onUpdateTask: UpdateTask; depth?: number;
+  onToggle: ToggleTask; onUpdateTask: UpdateTask; depth?: number; showFuturePeriods?: boolean;
 }) {
   const [showCompleted, setShowCompleted] = useState(false);
   const children = tasks
-    .filter(task => task.parent_task_id === parentId)
+    .filter(task => task.parent_task_id === parentId && (showFuturePeriods || !isFuturePeriodStep(task)))
     .sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
   const openSteps = children.filter(task => !task.completed);
   const completedSteps = children.filter(task => task.completed);
@@ -268,7 +269,7 @@ export function StepList({ parentId, tasks, clientName, responsibleList, onToggl
       <AssigneePicker compact task={task} responsibleList={responsibleList} onUpdateTask={onUpdateTask} />
       <TaskLinkAction task={task} onUpdateTask={onUpdateTask} />
     </div>
-    <StepList parentId={task.id} tasks={tasks} clientName={clientName} responsibleList={responsibleList} onToggle={onToggle} onUpdateTask={onUpdateTask} depth={depth + 1} />
+    <StepList parentId={task.id} tasks={tasks} clientName={clientName} responsibleList={responsibleList} onToggle={onToggle} onUpdateTask={onUpdateTask} depth={depth + 1} showFuturePeriods={showFuturePeriods} />
   </div>;
 
   return <>
