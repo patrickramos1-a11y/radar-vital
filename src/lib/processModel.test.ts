@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '@/types/task';
-import { buildProcesses, compareProcesses, isPlannedProcess, isTaskActiveNow, maximumWeightProcesses, processesForAssignee } from './processModel';
+import { buildProcesses, compareProcesses, isFuturePeriodStep, isPlannedProcess, isTaskActiveNow, maximumWeightProcesses, processesForAssignee } from './processModel';
 import { normalizeProcessWeight, urgencyForWeight, weightForUrgency } from './processWeight';
 
 const task = (id: string, overrides: Partial<Task> = {}) => ({
@@ -78,6 +78,34 @@ describe('processos v2', () => {
       .toEqual(['active', 'starts-today']);
     expect(maximumWeightProcesses(processes, '2026-12-04').map(process => process.id)).toEqual(['active']);
     expect(isTaskActiveNow(tasks[1], byId, '2026-12-10')).toBe(true);
+  });
+
+  it('keeps a generated recurring period planned until its due month', () => {
+    const tasks = [
+      task('recurring', { recurrence: 'custom' }),
+      task('jan-period', { parent_task_id: 'recurring', recurrence_origin_id: 'recurring', due_date: '2027-01-11' }),
+      task('jan-child', { parent_task_id: 'jan-period' }),
+    ];
+    const byId = new Map(tasks.map(item => [item.id, item]));
+    const [process] = buildProcesses(tasks);
+    expect(isFuturePeriodStep(tasks[1], '2026-12-08')).toBe(true);
+    expect(isPlannedProcess(process, '2026-12-08')).toBe(true);
+    expect(isTaskActiveNow(tasks[1], byId, '2026-12-08')).toBe(false);
+    expect(isTaskActiveNow(tasks[2], byId, '2026-12-08')).toBe(false);
+    expect(isFuturePeriodStep(tasks[1], '2027-01-01')).toBe(false);
+    expect(isPlannedProcess(process, '2027-01-01')).toBe(false);
+    expect(isTaskActiveNow(tasks[1], byId, '2027-01-01')).toBe(true);
+  });
+
+  it('does not assign active work from a future period to its collaborator', () => {
+    const processes = buildProcesses([
+      task('recurring', { recurrence: 'custom', assigned_to: ['Celine'] }),
+      task('current', { parent_task_id: 'recurring', recurrence_origin_id: 'recurring', due_date: '2026-12-11', assigned_to: ['Celine'] }),
+      task('future', { parent_task_id: 'recurring', recurrence_origin_id: 'recurring', due_date: '2027-01-11', assigned_to: ['Gabi'] }),
+    ]);
+    expect(processesForAssignee(processes, 'Gabi').map(process => process.id)).toEqual(['recurring']);
+    expect(processesForAssignee(processes, 'Gabi', false, '2026-12-08')).toEqual([]);
+    expect(processesForAssignee(processes, 'Gabi', false, '2027-01-01').map(process => process.id)).toEqual(['recurring']);
   });
 
   it('sorts by weight, then due date, then age', () => {

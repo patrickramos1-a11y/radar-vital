@@ -39,12 +39,19 @@ export function processDayKey(date: Date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export function isPlannedProcess(process: Pick<Process, 'scheduledFor'>, day = processDayKey()): boolean {
-  return Boolean(process.scheduledFor && process.scheduledFor > day);
+export function isPlannedProcess(process: Pick<Process, 'scheduledFor'> & Partial<Pick<Process, 'isRecurring' | 'periodSteps'>>, day = processDayKey()): boolean {
+  if (process.scheduledFor && process.scheduledFor > day) return true;
+  const openPeriods = process.periodSteps?.filter(step => !step.completed && step.status !== 'cancelada') ?? [];
+  return Boolean(process.isRecurring && openPeriods.length && openPeriods.every(step => isFuturePeriodStep(step, day)));
 }
 
 export function isPlannedTask(task: Pick<Task, 'scheduled_for'>, day = processDayKey()): boolean {
   return Boolean(task.scheduled_for && task.scheduled_for > day);
+}
+
+/** Períodos já criados para outros meses ficam planejados até o mês do vencimento. */
+export function isFuturePeriodStep(task: Pick<Task, 'parent_task_id' | 'recurrence_origin_id' | 'due_date'>, day = processDayKey()): boolean {
+  return isPeriodStep(task) && Boolean(task.due_date && task.due_date.slice(0, 7) > day.slice(0, 7));
 }
 
 /** A etapa de um processo planejado também fica fora dos indicadores ativos. */
@@ -53,7 +60,7 @@ export function isTaskActiveNow(task: Task, taskById: Map<string, Task>, day = p
   const visited = new Set<string>();
   let current: Task | undefined = task;
   while (current && !visited.has(current.id)) {
-    if (isPlannedTask(current, day)) return false;
+    if (isPlannedTask(current, day) || isFuturePeriodStep(current, day)) return false;
     visited.add(current.id);
     current = current.parent_task_id ? taskById.get(current.parent_task_id) : undefined;
   }
@@ -147,9 +154,11 @@ function sameName(a: string, b: string): boolean {
 }
 
 /** Processos do responsável: os dele e aqueles em que ele tem alguma etapa aberta. */
-export function processesForAssignee(processes: Process[], assignee: string): Process[] {
+export function processesForAssignee(processes: Process[], assignee: string, includeFuturePeriods = true, day = processDayKey()): Process[] {
+  const taskById = includeFuturePeriods ? null : new Map(processes.flatMap(process => [process.task, ...process.descendants].map(task => [task.id, task] as const)));
   return processes.filter(process =>
     process.assignees.some(name => sameName(name, assignee))
     || process.descendants.some(step => !step.completed && step.status !== 'cancelada'
+      && (includeFuturePeriods || isTaskActiveNow(step, taskById!, day))
       && step.assigned_to.some(name => sameName(name, assignee))));
 }

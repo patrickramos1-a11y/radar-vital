@@ -28,7 +28,10 @@ const ramonEnabled = async (ctx) => Boolean(await ctx.first(`SELECT 1 AS ok FROM
 export async function ramonLookupClients(ctx, { p_query }) {
   const q = norm(p_query);
   if (q.length < 2 || q.length > 140 || !(await ramonEnabled(ctx))) return [];
-  const clients = (await ctx.all("SELECT id, name FROM clients WHERE is_active = 1 AND client_type = 'AC'"))
+  const clients = (await ctx.all(ctx.executor === 'gmail_projetos'
+    ? "SELECT id, name FROM clients WHERE is_active = 1 AND client_type = 'AC'"
+    : `SELECT c.id, c.name FROM clients c JOIN client_collaborator_assignments a ON a.client_id = c.id
+       WHERE c.is_active = 1 AND c.client_type = 'AC' AND a.collaborator_id = ?`, ...(ctx.executor === 'gmail_projetos' ? [] : [ctx.actorId])))
     .filter((c) => norm(c.name).includes(q)).sort(byName).slice(0, 10);
   const out = [];
   for (const c of clients) {
@@ -54,8 +57,8 @@ export async function ramonUpsertAlert(ctx, { p }) {
   const kind = norm(p.event_kind);
   const processRef = btrim(p.process_ref);
   const text = (v) => (v == null ? '' : String(v));
-  if (!name || !unit || !processRef || !kind || date == null || !text(p.summary) || !text(p.status) || !text(p.next_step)) return fail('missing_fields');
-  if (!['notificacao', 'vistoria', 'protocolo', 'emissao'].includes(type)) return fail('invalid_alert_type');
+  if (!name || !kind || date == null || !text(p.summary) || !text(p.status) || !text(p.next_step)) return fail('missing_fields');
+  if (!['notificacao', 'vistoria', 'protocolo', 'emissao', 'auto_infracao'].includes(type)) return fail('invalid_alert_type');
   if (deadline != null && !btrim(p.deadline_evidence)) return fail('deadline_needs_evidence');
   const visible = [unit, processRef, kind, p.summary, p.status, p.next_step, p.deadline_evidence].filter((v) => v != null).join(' ');
   if (PRIVATE.test(visible)) return fail('private_data_not_allowed');
@@ -68,39 +71,48 @@ export async function ramonUpsertAlert(ctx, { p }) {
     if (!raw) return fail('client_not_found');
     client = fromDb('clients', raw);
     if (!client.is_active) return fail('client_inactive');
+    if (ctx.executor !== 'gmail_projetos' && !(await ctx.first(
+      'SELECT 1 AS ok FROM client_collaborator_assignments WHERE client_id = ? AND collaborator_id = ?', clientId, ctx.actorId))) return fail('client_out_of_scope');
     if (norm(client.name) !== norm(name)) return fail('client_mismatch', { expected_name: client.name });
     const towns = client.municipios ?? [];
-    if (!towns.some((m) => norm(m) === norm(unit) || norm(String(m).split(' - ')[0]) === norm(unit))) {
+    if (unit && !towns.some((m) => norm(m) === norm(unit) || norm(String(m).split(' - ')[0]) === norm(unit))) {
       review = 'in_review'; reason = 'unit_not_confirmed';
     }
   } else {
+    if (ctx.executor !== 'gmail_projetos') return fail('client_out_of_scope');
     const inactive = await ctx.all('SELECT name FROM clients WHERE is_active = 0');
     if (inactive.some((c) => norm(c.name) === norm(name))) return fail('client_inactive');
     review = 'in_review'; reason = 'client_not_confirmed';
   }
 
-  const key = [clientId ?? `?${norm(name)}`, norm(processRef), type, kind, date].join('|');
+  const key = p.source_ref ? `source:${p.source_ref}` : [clientId ?? `?${norm(name)}`, norm(unit), norm(processRef), type, kind, date].join('|');
   // Alertas do mesmo cliente (ou do mesmo nome, sem cliente) e processo: base das duas regras de histórico.
   const sameProcess = (await ctx.all(`SELECT * FROM ${P}client_alerts WHERE integration_id = 'ramon' AND client_id IS ?`, clientId))
     .map((row) => fromDb(`${P}client_alerts`, row))
-    .filter((a) => norm(a.process_ref) === norm(processRef));
+    // shortcut: without a process reference, do not infer that unrelated notices are remarcations; add confirmed thread linkage when needed.
+    .filter((a) => processRef && norm(a.process_ref) === norm(processRef) && norm(a.unit) === norm(unit));
   let historical = p.historical === true || p.historical === 'true';
   // Evento mais antigo que outro já guardado do mesmo processo é histórico: sem aviso.
   if (sameProcess.some((a) => a.event_key !== key && (clientId != null || norm(a.client_name_reported) === norm(name)) && a.original_date > date)) historical = true;
 
-  const existing = sameProcess.find((a) => a.event_key === key)
+  const existing = sameProcess.find((a) => a.event_key === key || (p.source_ref && a.source_ref === p.source_ref))
+    ?? (p.source_ref ? await ctx.first(`SELECT * FROM ${P}client_alerts WHERE integration_id = 'ramon' AND source_ref = ?`, p.source_ref).then((row) => (row ? fromDb(`${P}client_alerts`, row) : null)) : null)
     ?? (await ctx.first(`SELECT * FROM ${P}client_alerts WHERE integration_id = 'ramon' AND event_key = ?`, key).then((row) => (row ? fromDb(`${P}client_alerts`, row) : null)));
+  if (existing?.client_id && clientId && existing.client_id !== clientId) return fail('source_ref_conflict');
   const now = nowTs();
   const statements = [];
   let alertId; let saved;
   if (existing) {
     alertId = existing.id;
     saved = {
-      ...existing, unit, summary: p.summary, status: p.status, proven_deadline: deadline,
-      deadline_evidence: p.deadline_evidence === '' ? null : (p.deadline_evidence ?? null), next_step: p.next_step,
+      ...existing, client_id: clientId ?? existing.client_id, client_name_reported: client?.name ?? name,
+      unit, process_ref: processRef, alert_type: type, event_kind: kind, original_date: date,
+      summary: p.summary, status: p.status, proven_deadline: deadline ?? existing.proven_deadline,
+      deadline_evidence: deadline == null ? existing.deadline_evidence : p.deadline_evidence, next_step: p.next_step,
       source_ref: (p.source_ref ?? '') !== '' ? p.source_ref : existing.source_ref,
       review_state: existing.review_state === 'discarded' ? existing.review_state : review,
-      review_reason: reason, is_historical: Boolean(existing.is_historical) || historical, updated_at: now,
+      review_reason: reason, is_historical: (Boolean(existing.is_historical) && existing.original_date === date) || historical,
+      notify: review === 'published' && !historical && (existing.notify || existing.review_state !== 'published' || existing.original_date !== date), updated_at: now,
     };
     statements.push(...await writeClientAlert(ctx, saved, existing));
   } else {

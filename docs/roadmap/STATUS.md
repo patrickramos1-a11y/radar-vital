@@ -1,6 +1,14 @@
 # Estado de Execucao
 
-Atualizado em: 2026-11-30
+Atualizado em: 2026-12-27
+
+## Ajustes do Radar indicados no Painel (publicação autorizada por Patrick em 2026-12-27)
+
+- Primeiro acesso por PIN só aparece depois que o administrador emite um código privado (vale 48 horas, uso único). PIN novo tem de 6 a 8 números, regra conferida na tela e no Worker. Quem já tem PIN continua entrando com o mesmo.
+- A visão de processos ganhou filtros de recorrentes e planejados. Períodos de meses futuros saem da visão e dos indicadores ativos até o mês correspondente; continuam acessíveis pela busca e pelos filtros.
+- O indicador de comentários abre a prévia datada do mais recente, com navegação pelos anteriores.
+- Banco: o D1 de produção já estava na migração 0010; nenhuma migração nova. O arquivo `supabase/migrations/20261208120000_pin_enrollment_visibility.sql` serve à equivalência dos testes; não foi aplicado no banco antigo.
+- O código no ar desde 2026-12-08 (migrações 0006 a 0010, Ramon e OAuth) estava fora da `main` e entrou junto nesta entrega.
 
 ## Ramon — MCP privado OAuth (IMPLEMENTADO; ATIVACAO FINAL PENDENTE)
 

@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'node:url';
 import { twins, id, skip } from './twin.mjs';
 
@@ -22,7 +23,7 @@ test('tabelas privadas: exportação do Supabase e carga no D1', { skip, timeout
   // Dados criados pelas próprias funções do Postgres (como em produção).
   await t.pg.query("insert into radar_team_private.alert_admins (collaborator_id) values ($1)", [ANA]);
   await t.pg.query("insert into radar_team_private.confirmed_client_units (client_id, unit_normalized) values ($1, 'matriz')", [CLIENT]);
-  await t.pg.query("select public.radar_team_pin_enter($1, '2580')", [ANA]);
+  await t.pg.query('insert into radar_team_private.pin_accounts (collaborator_id, pin_hash) values ($1, $2)', [ANA, await bcrypt.hash('2580', 10)]);
   await t.pg.query('select public.ramon_upsert_alert($1::jsonb)', [JSON.stringify({
     client_id: CLIENT, client_name: 'Cliente Ação', unit: 'Matriz', alert_type: 'vistoria', event_kind: 'vistoria_agendada',
     process_ref: 'P1', summary: 'Vistoria', original_date: '2027-03-10', status: 'agendada', next_step: 'Preparar',

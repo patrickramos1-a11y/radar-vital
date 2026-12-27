@@ -23,7 +23,7 @@ interface AuthContextType {
   /** Active profiles that can sign in, Central-only ones included. */
   loginProfiles: Collaborator[];
   sessionToken: string | null;
-  signIn: (collaboratorId: string, pin: string) => Promise<PinResult>;
+  signIn: (collaboratorId: string, pin: string, code?: string) => Promise<PinResult>;
   signOut: () => Promise<void>;
 }
 
@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) throw error;
 
-      const mapped = (data ?? []).map((row) =>
+      const mapped = (data ?? []).filter((row) => (row as Record<string, unknown>).is_service_account !== true && (row as Record<string, unknown>).is_service_account !== 1).map((row) =>
         mapCollaborator(row as Record<string, unknown>),
       );
       const visibleCollaborators = mapped.filter(
@@ -123,8 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     else if (!sessionToken) localStorage.removeItem(STORAGE_KEY);
   }, [loginProfiles, sessionId, sessionToken]);
 
-  const signIn = useCallback(async (collaboratorId: string, pin: string): Promise<PinResult> => {
-    const { data, error } = await supabase.rpc("radar_team_pin_enter", { p_collaborator: collaboratorId, p_pin: pin });
+  const signIn = useCallback(async (collaboratorId: string, pin: string, code?: string): Promise<PinResult> => {
+    const { data, error } = await supabase.rpc("radar_team_pin_enter", { p_collaborator: collaboratorId, p_pin: pin, p_code: code || null });
     if (error) return "error";
     const result = data as { ok?: boolean; token?: string; weak?: boolean; blocked?: boolean } | null;
     if (!result?.ok || !result.token) return result?.weak ? "weak" : result?.blocked ? "blocked" : "wrong";

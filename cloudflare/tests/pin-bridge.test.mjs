@@ -23,8 +23,11 @@ function setup(legacy) {
   const enter = async (pin) => (await worker.fetch(new Request('https://radar.test/rest/v1/rpc/radar_team_pin_enter', {
     method: 'POST', headers: { apikey: 'radar-vital-cloudflare', 'content-type': 'application/json' }, body: JSON.stringify({ p_collaborator: ANA, p_pin: pin }),
   }), env)).json();
+const enrollmentState = async () => (await worker.fetch(new Request('https://radar.test/rest/v1/rpc/radar_team_pin_enrollment_state', {
+method: 'POST', headers: { apikey: 'radar-vital-cloudflare', 'content-type': 'application/json' }, body: JSON.stringify({ p_collaborator: ANA }),
+}), env)).json();
   const account = () => db.raw.prepare('SELECT * FROM radar_team_private_pin_accounts WHERE collaborator_id = ?').get(ANA);
-  return { enter, account, calls, restore: () => { globalThis.fetch = realFetch; } };
+return { enter, enrollmentState, account, calls, restore: () => { globalThis.fetch = realFetch; } };
 }
 
 const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
@@ -55,6 +58,7 @@ test('PIN antigo errado ou bloqueado: nega e não cria conta no D1', async () =>
 test('Supabase fora do ar: nega, nunca vira primeiro acesso', async () => {
   const t = setup(() => { throw new Error('rede'); });
   try {
+assert.deepEqual(await t.enrollmentState(), { can_create: false });
     assert.deepEqual(await t.enter('2580'), { ok: false });
     assert.equal(t.account(), undefined);
   } finally { t.restore(); }

@@ -11,6 +11,7 @@ export function PinManagerDialog({ open, onOpenChange }: { open: boolean; onOpen
   const { sessionToken, currentUser } = useAuth();
   const [people, setPeople] = useState<Person[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [enrollment, setEnrollment] = useState<{ name: string; code: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!sessionToken) return;
@@ -22,21 +23,26 @@ export function PinManagerDialog({ open, onOpenChange }: { open: boolean; onOpen
   useEffect(() => { if (open) void load(); }, [open, load]);
 
   async function reset(person: Person) {
-    if (!sessionToken || !window.confirm(`Apagar o PIN de ${person.name}? A pessoa criará um novo no próximo acesso.`)) return;
+    if (!sessionToken || !window.confirm(`Emitir um código de primeiro acesso para ${person.name}? O PIN atual será apagado e as sessões serão encerradas.`)) return;
     setBusy(person.collaborator_id);
-    const { data } = await supabase.rpc("radar_team_pin_reset", { p_token: sessionToken, p_collaborator: person.collaborator_id });
+    const { data } = await supabase.rpc("radar_team_pin_issue_enrollment", { p_token: sessionToken, p_collaborator: person.collaborator_id });
     setBusy(null);
-    if ((data as { ok?: boolean } | null)?.ok) { toast.success(`PIN de ${person.name} redefinido.`); void load(); }
+    const result = data as { ok?: boolean; code?: string } | null;
+    if (result?.ok && result.code) { setEnrollment({ name: person.name, code: result.code }); toast.success(`Código emitido para ${person.name}.`); void load(); }
     else toast.error("Não foi possível redefinir o PIN.");
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={value => { if (!value) setEnrollment(null); onOpenChange(value); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>PINs da equipe</DialogTitle>
-          <DialogDescription>Redefina o PIN de quem esqueceu. A pessoa marca “Primeiro acesso” e cria um novo.</DialogDescription>
+          <DialogDescription>Emita um código e entregue-o à pessoa em canal privado. Ele vale por 48 horas e só pode ser usado uma vez.</DialogDescription>
         </DialogHeader>
+        {enrollment && <div className="rounded-lg border bg-muted p-3 text-sm" role="status">
+          <p>Código de {enrollment.name} (exibido apenas agora):</p>
+          <code className="mt-1 block break-all select-all font-mono text-xs">{enrollment.code}</code>
+        </div>}
         {people === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : (
           <ul className="grid gap-2">
             {people.map((p) => (
@@ -45,8 +51,8 @@ export function PinManagerDialog({ open, onOpenChange }: { open: boolean; onOpen
                   <p className="font-medium">{p.name}</p>
                   <p className="text-xs text-muted-foreground">{p.blocked ? "Bloqueado por tentativas" : p.has_pin ? "PIN criado" : "Ainda sem PIN"}</p>
                 </div>
-                <Button size="sm" variant="outline" disabled={!p.has_pin || busy === p.collaborator_id}
-                  onClick={() => void reset(p)}>{p.collaborator_id === currentUser?.id ? "Redefinir o meu" : "Redefinir PIN"}</Button>
+                <Button size="sm" variant="outline" disabled={Boolean(busy)}
+                  onClick={() => void reset(p)}>{p.collaborator_id === currentUser?.id ? "Emitir o meu código" : "Emitir código"}</Button>
               </li>
             ))}
           </ul>

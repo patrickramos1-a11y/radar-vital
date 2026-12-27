@@ -1278,6 +1278,7 @@ export const TABLES = {
    "updated_at": "ts",
    "role": "text",
    "is_central_only": "bool",
+   "is_service_account": "bool",
    "photo_url": "text"
   },
   "pk": [
@@ -1312,7 +1313,8 @@ export const TABLES = {
    "color": "#6366f1",
    "is_active": true,
    "role": "colaborador",
-   "is_central_only": false
+   "is_central_only": false,
+   "is_service_account": false
   },
   "notNull": [
    "id",
@@ -1323,7 +1325,8 @@ export const TABLES = {
    "created_at",
    "updated_at",
    "role",
-   "is_central_only"
+   "is_central_only",
+   "is_service_account"
   ],
   "access": {
    "GET": {
@@ -3843,6 +3846,7 @@ export const TABLES = {
    "operation": "text",
    "before_data": "json",
    "after_data": "json",
+   "actor_collaborator_id": "uuid",
    "created_at": "ts"
   },
   "pk": [
@@ -3886,6 +3890,8 @@ export const TABLES = {
    "deadline_evidence": "text",
    "next_step": "text",
    "source_ref": "text",
+   "created_by_collaborator_id": "uuid",
+   "updated_by_collaborator_id": "uuid",
    "review_state": "text",
    "review_reason": "text",
    "is_historical": "bool",
