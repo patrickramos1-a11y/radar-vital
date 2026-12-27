@@ -25,5 +25,10 @@
   "r2_buckets": [
     { "binding": "PHOTOS", "bucket_name": "radar-vital-fotos" }
   ],
+  "vars": {
+    "RADAR_OAUTH_ISSUER": "https://ixiffabjunvpoizdhwtk.supabase.co/auth/v1",
+    "RADAR_OAUTH_AUDIENCE": "authenticated",
+    "RADAR_OAUTH_JWKS_URL": "https://ixiffabjunvpoizdhwtk.supabase.co/auth/v1/.well-known/jwks.json"
+  },
   "observability": { "enabled": true }
 }

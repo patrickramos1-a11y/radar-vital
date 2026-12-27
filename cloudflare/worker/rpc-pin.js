@@ -60,23 +60,27 @@ async function legacyEnter(ctx, collaborator, pin) {
 }
 
 async function pinEnter(ctx, { p_collaborator, p_pin, p_code = null }) {
-  if (p_pin == null || !/^[0-9]{4,8}$/.test(p_pin) || p_code != null) return { ok: false };
-  if (!(await ctx.first('SELECT 1 AS ok FROM collaborators WHERE id = ? AND is_active = 1', p_collaborator))) return { ok: false };
+  if (p_pin == null || !/^[0-9]{4,8}$/.test(p_pin) || (p_code != null && !/^[0-9a-f]{48}$/.test(p_code))) return { ok: false };
+  if (!(await ctx.first('SELECT 1 AS ok FROM collaborators WHERE id = ? AND is_active = 1 AND is_service_account = 0', p_collaborator))) return { ok: false };
   if (ctx.env?.LEGACY_SUPABASE_URL && ctx.env?.LEGACY_SUPABASE_KEY
     && !(await ctx.first(`SELECT 1 AS ok FROM ${P}pin_accounts WHERE collaborator_id = ?`, p_collaborator))) {
+    if (p_code != null) return { ok: false };
     const refused = await legacyEnter(ctx, p_collaborator, p_pin);
     if (refused) return refused;
   }
-  await ctx.run(`INSERT INTO ${P}pin_accounts (collaborator_id) VALUES (?) ON CONFLICT (collaborator_id) DO NOTHING`, p_collaborator);
   const account = await ctx.first(`SELECT * FROM ${P}pin_accounts WHERE collaborator_id = ?`, p_collaborator);
+  if (!account) return { ok: false };
   const now = Date.now();
   const blocked = account.blocked_until == null ? null : later(account.blocked_until, now);
   if (!account.enabled || blocked) return { ok: false, blocked };
   if (account.pin_hash == null) {
+    if (!p_code || !/^[0-9]{6,8}$/.test(p_pin) || !later(account.enrollment_expires_at, now) || account.enrollment_hash !== await sha256Hex(p_code)) return { ok: false };
     if (weakPin(p_pin)) return { ok: false, weak: true };
-    await ctx.run(`UPDATE ${P}pin_accounts SET pin_hash = ?, enrollment_hash = NULL, enrollment_expires_at = NULL, failures = 0, blocked_until = NULL WHERE collaborator_id = ?`,
-      await bcrypt.hash(p_pin, 10), p_collaborator);
-  } else if (!(await bcrypt.compare(p_pin, account.pin_hash))) {
+    const enrolled = await ctx.run(`UPDATE ${P}pin_accounts SET pin_hash = ?, enrollment_hash = NULL, enrollment_expires_at = NULL, failures = 0, blocked_until = NULL
+      WHERE collaborator_id = ? AND pin_hash IS NULL AND enrollment_hash = ? AND enrollment_expires_at > ?`,
+      await bcrypt.hash(p_pin, 10), p_collaborator, account.enrollment_hash, nowTs());
+    if (!enrolled.meta.changes) return { ok: false };
+  } else if (p_code != null || !(await bcrypt.compare(p_pin, account.pin_hash))) {
     const failures = account.blocked_until != null && !later(account.blocked_until, now) ? 1 : account.failures + 1;
     await ctx.run(`UPDATE ${P}pin_accounts SET failures = ?, blocked_until = ? WHERE collaborator_id = ?`,
       failures, account.failures >= 4 ? addMs(15 * 60_000) : null, p_collaborator);
@@ -109,17 +113,29 @@ async function pinStatus(ctx, { p_token }) {
   return { ok: true, people: rows.map((row) => ({ collaborator_id: row.id, name: row.name, has_pin: row.pin_hash != null, blocked: later(row.blocked_until, now) })) };
 }
 
+async function pinEnrollmentState(ctx, { p_collaborator }) {
+  const row = await ctx.first(`SELECT a.pin_hash, a.enrollment_hash, a.enrollment_expires_at FROM ${P}pin_accounts a
+    JOIN collaborators c ON c.id = a.collaborator_id AND c.is_active = 1
+    WHERE a.collaborator_id = ? AND a.enabled = 1`, p_collaborator);
+  return { can_create: Boolean(row && row.pin_hash == null && row.enrollment_hash && later(row.enrollment_expires_at)) };
+}
+
 async function pinReset(ctx, { p_token, p_collaborator }) {
   const session = await sessionCollaborator(ctx, p_token);
   if (!session || !(await isTeamAdmin(ctx, session.id))) return { ok: false };
+  if (!(await ctx.first('SELECT 1 AS ok FROM collaborators WHERE id = ? AND is_active = 1 AND is_service_account = 0', p_collaborator))) return { ok: false };
+  const code = randomHex(24);
   await ctx.db.batch([
-    ctx.stmt(`UPDATE ${P}pin_accounts SET pin_hash = NULL, failures = 0, blocked_until = NULL, enrollment_hash = NULL, enrollment_expires_at = NULL WHERE collaborator_id = ?`, p_collaborator),
+    ctx.stmt(`INSERT INTO ${P}pin_accounts (collaborator_id, pin_hash, enrollment_hash, enrollment_expires_at, failures, blocked_until, enabled)
+      VALUES (?, NULL, ?, ?, 0, NULL, 1) ON CONFLICT (collaborator_id) DO UPDATE SET pin_hash = NULL,
+      enrollment_hash = excluded.enrollment_hash, enrollment_expires_at = excluded.enrollment_expires_at,
+      failures = 0, blocked_until = NULL, enabled = 1`, p_collaborator, await sha256Hex(code), addMs(48 * 60 * 60_000)),
     ctx.stmt(`DELETE FROM ${P}sessions WHERE collaborator_id = ?`, p_collaborator),
     ctx.stmt(`INSERT INTO activity_logs (user_name, action_type, entity_type, entity_id, entity_name, description)
       SELECT a.name, 'pin_reset', 'collaborator', t.id, t.name, 'PIN de acesso redefinido por ' || a.name
       FROM collaborators a, collaborators t WHERE a.id = ? AND t.id = ?`, session.id, p_collaborator),
   ]);
-  return { ok: true };
+  return { ok: true, code };
 }
 
 async function alertsRead(ctx, { p_token }) {
@@ -155,10 +171,16 @@ export const norm = (text) => [...String(text ?? '')].map((ch) => { const i = AC
 // recebe a linha nova (e a antiga no UPDATE) e devolve os comandos para gravar as duas coisas.
 export async function writeClientAlert(ctx, row, old = null) {
   const next = { ...row };
+  if (ctx.actorId) {
+    next.created_by_collaborator_id = old?.created_by_collaborator_id ?? ctx.actorId;
+    next.updated_by_collaborator_id = ctx.actorId;
+  }
   if (next.client_id != null && !(await ctx.first("SELECT 1 AS ok FROM clients WHERE id = ? AND is_active = 1 AND client_type = 'AC'", next.client_id))) {
     throw raise('client_not_active_ac');
   }
-  const confirmed = await ctx.first(`SELECT 1 AS ok FROM ${P}confirmed_client_units WHERE client_id = ? AND unit_normalized = ?`, next.client_id, norm(next.unit));
+  const confirmed = next.client_id && !next.unit
+    ? { ok: 1 }
+    : await ctx.first(`SELECT 1 AS ok FROM ${P}confirmed_client_units WHERE client_id = ? AND unit_normalized = ?`, next.client_id, norm(next.unit));
   if (next.review_state !== 'discarded' && !confirmed) {
     next.review_state = 'in_review';
     next.review_reason = next.client_id == null ? 'client_not_confirmed' : 'unit_not_confirmed';
@@ -175,14 +197,15 @@ export async function writeClientAlert(ctx, row, old = null) {
   const write = old
     ? ctx.stmt(`UPDATE ${table} SET ${columns.map((c) => `"${c}" = ?`).join(', ')} WHERE id = ?`, ...values, old.id)
     : ctx.stmt(`INSERT INTO ${table} (${columns.map((c) => `"${c}"`).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, ...values);
-  const event = ctx.stmt(`INSERT INTO ${P}client_alert_events (alert_id, operation, before_data, after_data) VALUES (?, ?, ?, ?)`,
-    next.id, old ? 'UPDATE' : 'INSERT', old ? JSON.stringify(old) : null, JSON.stringify(next));
+  const event = ctx.stmt(`INSERT INTO ${P}client_alert_events (alert_id, operation, before_data, after_data, actor_collaborator_id) VALUES (?, ?, ?, ?, ?)`,
+    next.id, old ? 'UPDATE' : 'INSERT', old ? JSON.stringify(old) : null, JSON.stringify(next), ctx.actorId ?? null);
   return [write, event];
 }
 
 async function clientAlertReview(ctx, { p_token, p_id, p_action }) {
   const session = await sessionCollaborator(ctx, p_token);
   if (!session || !(await isAlertAdmin(ctx, session.id))) return { ok: false, error: 'forbidden' };
+  ctx.actorId = session.id;
   const raw = await ctx.first(`SELECT * FROM ${P}client_alerts WHERE id = ?`, p_id);
   if (!raw) return { ok: false, error: 'not_found' };
   const old = fromDb(`${P}client_alerts`, raw);
@@ -205,6 +228,8 @@ export const PIN_RPC = {
   radar_team_pin_exit: pinExit,
   radar_team_session: pinSession,
   radar_team_pin_status: pinStatus,
+  radar_team_pin_enrollment_state: pinEnrollmentState,
+  radar_team_pin_issue_enrollment: pinReset,
   radar_team_pin_reset: pinReset,
   radar_team_alerts_read: alertsRead,
   radar_team_client_alerts_read: clientAlertsRead,

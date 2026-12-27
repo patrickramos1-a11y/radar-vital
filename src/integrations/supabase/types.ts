@@ -3579,7 +3579,15 @@ export type Database = {
         Args: { p_code?: string; p_collaborator: string; p_pin: string }
         Returns: Json
       }
+      radar_team_pin_enrollment_state: {
+        Args: { p_collaborator: string }
+        Returns: Json
+      }
       radar_team_pin_exit: { Args: { p_token: string }; Returns: undefined }
+      radar_team_pin_issue_enrollment: {
+        Args: { p_collaborator: string; p_token: string }
+        Returns: Json
+      }
       radar_team_pin_reset: {
         Args: { p_collaborator: string; p_token: string }
         Returns: Json

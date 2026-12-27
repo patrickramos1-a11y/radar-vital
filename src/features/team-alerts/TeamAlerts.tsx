@@ -14,7 +14,7 @@ type Alert = {
 };
 type Feed = { isAdmin: boolean; alerts: Alert[] };
 
-const TYPE_LABEL: Record<string, string> = { notificacao: "Notificação", vistoria: "Vistoria", protocolo: "Protocolo", emissao: "Emissão" };
+const TYPE_LABEL: Record<string, string> = { notificacao: "Notificação", vistoria: "Vistoria", protocolo: "Protocolo", emissao: "Emissão", auto_infracao: "Auto de infração" };
 const REASON_LABEL: Record<string, string> = { client_not_confirmed: "Cliente não confirmado", unit_not_confirmed: "Unidade não confirmada" };
 
 // Uses the same PIN session as the rest of the Radar. Visibility is decided in the database.

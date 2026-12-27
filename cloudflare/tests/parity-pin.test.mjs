@@ -2,6 +2,7 @@
 // funções plpgsql originais. Cada passo roda nos dois lados; resposta e banco têm de bater.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import bcrypt from 'bcryptjs';
 import { twins, id, skip, normalize } from './twin.mjs';
 
 const ADMIN = id(1);
@@ -22,21 +23,40 @@ test('PIN: cadastro, entrada, bloqueio, sessão, gestão e saída', { skip, time
     { id: ANA, name: 'Ana', initials: 'AN' },
     { id: OFF, name: 'Inativo', initials: 'IN', is_active: false },
   ]);
+  await t.seed('radar_team_private_pin_accounts', [
+    { collaborator_id: ADMIN, pin_hash: (await bcrypt.hash('4826', 10)).replace('$2b$', '$2a$') },
+  ]);
 
   await same('radar_team_pin_enter', { p_collaborator: ANA, p_pin: 'abc' }, 'PIN com letras');
   await same('radar_team_pin_enter', { p_collaborator: ANA, p_pin: '2580', p_code: 'x' }, 'código antigo');
   await same('radar_team_pin_enter', { p_collaborator: OFF, p_pin: '2580' }, 'inativo');
   await same('radar_team_pin_enter', { p_collaborator: ANA, p_pin: '1111' }, 'fraco repetido');
   await same('radar_team_pin_enter', { p_collaborator: ANA, p_pin: '4321' }, 'fraco sequência');
-  assert.equal((await same('radar_team_pin_enter', { p_collaborator: ANA, p_pin: '2580' }, 'cadastro')).d1.result.ok, true);
   // Tokens são sorteados: cada lado guarda o seu.
   const tokens = { pg: {}, d1: {} };
-  const enter = async (who, pin, label) => {
-    const r = await same('radar_team_pin_enter', { p_collaborator: who, p_pin: pin }, label);
+  const enter = async (who, pin, label, codes = null) => {
+    const r = await same('radar_team_pin_enter', (side) => ({ p_collaborator: who, p_pin: pin, ...(codes ? { p_code: codes[side] } : {}) }), label);
     if (r.pg.result?.token) { tokens.pg[who] = r.pg.result.token; tokens.d1[who] = r.d1.result.token; }
     return r;
   };
-  await enter(ANA, '2580', 'entrada certa');
+  assert.equal((await enter(ADMIN, '4826', 'admin entra')).d1.result?.ok, true);
+  const issue = async () => {
+    const pg = (await t.pg.query('select public.radar_team_pin_issue_enrollment($1,$2) as result', [tokens.pg[ADMIN], ANA])).rows[0].result;
+    const { data: d1, error } = await t.supabase.rpc('radar_team_pin_issue_enrollment', { p_token: tokens.d1[ADMIN], p_collaborator: ANA });
+    assert.equal(error, null);
+    for (const result of [pg, d1]) {
+      assert.equal(result.ok, true);
+      assert.match(result.code, /^[0-9a-f]{48}$/);
+    }
+    return { pg: pg.code, d1: d1.code };
+  };
+  const firstCodes = await issue();
+  const pgState = (await t.pg.query('select public.radar_team_pin_enrollment_state($1) as result', [ANA])).rows[0].result;
+  const { data: d1State } = await t.supabase.rpc('radar_team_pin_enrollment_state', { p_collaborator: ANA });
+  assert.deepEqual(d1State, pgState);
+  await same('radar_team_pin_enter', { p_collaborator: ANA, p_pin: '2580' }, 'sem código');
+  await enter(ANA, '652893', 'cadastro com código', firstCodes);
+  await enter(ANA, '652893', 'entrada certa');
   await same('radar_team_session', (side) => ({ p_token: tokens[side][ANA] }), 'sessão válida');
   await same('radar_team_session', { p_token: 'f'.repeat(64) }, 'sessão desconhecida');
   await same('radar_team_session', { p_token: 'nao-e-token' }, 'token inválido');
@@ -45,19 +65,18 @@ test('PIN: cadastro, entrada, bloqueio, sessão, gestão e saída', { skip, time
   assert.deepEqual((await t.rows('radar_team_private_pin_accounts', 'collaborator_id', 'collaborator_id, failures, blocked_until is not null as blocked, pin_hash is not null as has_pin')).d1,
     (await t.rows('radar_team_private_pin_accounts', 'collaborator_id', 'collaborator_id, failures, blocked_until is not null as blocked, pin_hash is not null as has_pin')).pg);
 
-  await enter(ADMIN, '4826', 'admin cadastra');
   await same('radar_team_pin_status', (side) => ({ p_token: tokens[side][ANA] }), 'status por não-admin');
   assert.equal((await same('radar_team_pin_status', (side) => ({ p_token: tokens[side][ADMIN] }), 'status por admin')).d1.result.people.length, 2);
   await same('radar_team_pin_reset', (side) => ({ p_token: tokens[side][ANA], p_collaborator: ADMIN }), 'reset por não-admin');
-  await same('radar_team_pin_reset', (side) => ({ p_token: tokens[side][ADMIN], p_collaborator: ANA }), 'reset por admin');
+  const resetCodes = await issue();
   await same('radar_team_session', (side) => ({ p_token: tokens[side][ANA] }), 'sessão some depois do reset');
-  await enter(ANA, '9637', 'novo cadastro depois do reset');
+  await enter(ANA, '736281', 'novo cadastro depois do reset', resetCodes);
   await same('radar_team_pin_exit', (side) => ({ p_token: tokens[side][ADMIN] }), 'saída');
   assert.equal((await same('radar_team_session', (side) => ({ p_token: tokens[side][ADMIN] }), 'sessão depois da saída')).d1.result.ok, false);
 
   const logs = await t.rows('activity_logs', 'description', 'user_name, action_type, entity_type, entity_id, entity_name, description');
   assert.deepEqual(logs.d1, logs.pg);
-  assert.equal(logs.pg.length, 1);
+  assert.equal(logs.pg.length, 2);
   const sessions = await t.rows('radar_team_private_sessions', 'collaborator_id', 'collaborator_id');
   assert.deepEqual(sessions.d1, sessions.pg);
   await t.close();
@@ -71,6 +90,10 @@ test('alertas da equipe: leitura por perfil e revisão', { skip, timeout: 180000
     return r;
   };
   await t.seed('collaborators', [{ id: ADMIN, name: 'Admin', initials: 'AD', role: 'admin' }, { id: ANA, name: 'Ana', initials: 'AN' }]);
+  await t.seed('radar_team_private_pin_accounts', [
+    { collaborator_id: ADMIN, pin_hash: (await bcrypt.hash('4826', 10)).replace('$2b$', '$2a$') },
+    { collaborator_id: ANA, pin_hash: (await bcrypt.hash('2580', 10)).replace('$2b$', '$2a$') },
+  ]);
   await t.seed('clients', [{ id: CLIENT, name: 'Cliente AC', initials: 'CA', client_type: 'AC' }, { id: OTHER, name: 'Outro', initials: 'OU', client_type: 'AC' }]);
   await t.seed('radar_team_private_alert_admins', [{ collaborator_id: ADMIN }]);
   await t.seed('radar_team_private_alert_client_access', [{ collaborator_id: ANA, client_id: CLIENT }]);

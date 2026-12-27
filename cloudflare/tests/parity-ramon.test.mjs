@@ -11,16 +11,20 @@ const CLIENT = id(10);
 const OLD = id(11);
 const AV = id(12);
 const MISSING = id(99);
+const BOT = id(20);
 
 test('Ramon: busca de clientes e gravação de alertas', { skip, timeout: 180000 }, async () => {
-  const t = await twins({ RAMON_API_TOKEN: TOKEN });
+  const t = await twins({ RADAR_GMAIL_AUTOMATION_TOKEN: TOKEN });
   const route = (path, init = {}) => t.fetch(`https://radar.test/functions/v1/ramon-alerts${path}`, {
     ...init, headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', ...(init.headers || {}) },
   });
   const pgCall = async (fn, arg) => (await t.pg.query(`select public.${fn}($1${fn === 'ramon_upsert_alert' ? '::jsonb' : ''}) as r`, [fn === 'ramon_upsert_alert' ? JSON.stringify(arg) : arg])).rows[0].r;
-  const ctx = Object.assign(makeContext(t.d1, { userId: null }), { env: {} });
+  const ctx = Object.assign(makeContext(t.d1, { userId: null }), { env: {}, actorId: BOT, executor: 'gmail_projetos' });
   const ids = { pg: [], d1: [] };
-  const upsert = async (p, label) => {
+  // O Worker exige a origem (source_ref) e a usa como chave do evento; o Postgres montava a chave pelos campos.
+  const withSource = (p) => ({ source_ref: [p.process_ref, p.event_kind, p.original_date].join('|').toLowerCase(), ...p });
+  const upsert = async (input, label) => {
+    const p = withSource(input);
     const pg = await pgCall('ramon_upsert_alert', p);
     // A rota barra antes o que foge do formato (400); o resto chega à função, que é a comparada.
     const d1 = await ramonUpsertAlert(ctx, { p });
@@ -46,7 +50,11 @@ test('Ramon: busca de clientes e gravação de alertas', { skip, timeout: 180000
   await t.seed('radar_team_private_integrations', [{ id: 'ramon', label: 'Ramon (ChatGPT)' }]);
   await t.seed('radar_team_private_confirmed_client_units', [{ client_id: CLIENT, unit_normalized: 'matriz' }]);
 
-  // Rota: token e corpo.
+  await t.seed('collaborators', [{ id: BOT, name: 'Robô', initials: 'RB' }]);
+
+  // Rota: token, concessão revogável (só existe no D1) e corpo.
+  assert.equal((await route('/clients?q=cli')).status, 403, 'token certo, sem concessão');
+  t.d1.raw.prepare("INSERT INTO radar_team_private_automation_grants (executor, collaborator_id) VALUES ('gmail_projetos', ?)").run(BOT);
   assert.equal((await t.fetch('https://radar.test/functions/v1/ramon-alerts/clients?q=cli')).status, 401, 'sem token');
   assert.equal((await route('/alerts', { method: 'POST', body: '{"x":1}' })).status, 400, 'corpo fora do formato');
   assert.equal((await t.fetch('https://radar.test/functions/v1/ramon-alerts/openapi.json')).status, 200, 'openapi aberto');
@@ -73,14 +81,15 @@ test('Ramon: busca de clientes e gravação de alertas', { skip, timeout: 180000
   // Cliente AV: o gatilho recusa nos dois (a função do Supabase devolvia 500, internal_error).
   await assert.rejects(pgCall('ramon_upsert_alert', { ...base, client_id: AV, client_name: 'Cliente AV' }), /client_not_active_ac/);
   assert.equal((await route('/alerts', { method: 'POST', body: JSON.stringify({ ...base, summary: '' }) })).status, 400, 'rota: resumo vazio');
-  const ok = await route('/alerts', { method: 'POST', body: JSON.stringify({ ...base, process_ref: 'PROC 0' }) });
+  assert.equal((await route('/alerts', { method: 'POST', body: JSON.stringify(base) })).status, 400, 'rota: sem origem');
+  const ok = await route('/alerts', { method: 'POST', body: JSON.stringify(withSource({ ...base, process_ref: 'PROC 0' })) });
   assert.deepEqual([ok.status, (await ok.json()).review_state], [200, 'published'], 'rota: grava');
-  await t.pg.query('select public.ramon_upsert_alert($1::jsonb)', [JSON.stringify({ ...base, process_ref: 'PROC 0' })]);
-  const av = await route('/alerts', { method: 'POST', body: JSON.stringify({ ...base, client_id: AV, client_name: 'Cliente AV' }) });
+  await t.pg.query('select public.ramon_upsert_alert($1::jsonb)', [JSON.stringify(withSource({ ...base, process_ref: 'PROC 0' }))]);
+  const av = await route('/alerts', { method: 'POST', body: JSON.stringify(withSource({ ...base, client_id: AV, client_name: 'Cliente AV' })) });
   assert.deepEqual([av.status, await av.json()], [500, { error: 'internal_error' }], 'cliente AV');
 
   assert.equal((await upsert(base, 'publicado')).pg.review_state, 'published');
-  assert.equal((await upsert({ ...base, status: 'confirmada', source_ref: 'ref-1' }, 'mesmo evento: atualiza')).pg.created, false);
+  assert.equal((await upsert({ ...base, status: 'confirmada' }, 'mesmo evento: atualiza')).pg.created, false);
   assert.equal((await upsert({ ...base, original_date: '2027-01-05', event_kind: 'vistoria_remarcada' }, 'evento mais antigo')).pg.historical, true);
   await upsert({ ...base, original_date: '2027-05-20', event_kind: 'vistoria_realizada' }, 'evento mais novo marca os antigos');
   await upsert({ ...base, unit: 'Belém', process_ref: 'PROC 2' }, 'unidade do cadastro, não confirmada');
@@ -93,8 +102,8 @@ test('Ramon: busca de clientes e gravação de alertas', { skip, timeout: 180000
   await upsert({ ...base, process_ref: 'PROC 8', original_date: '2027-02-01', event_kind: 'outro' }, 'mesma data, outro evento');
   await upsert({ ...base, process_ref: 'PROC 6', proven_deadline: '2027-06-01', deadline_evidence: 'Ofício 12' }, 'prazo com evidência');
 
-  const cols = 'event_key, client_id, client_name_reported, unit, process_ref, alert_type, event_kind, summary, original_date, status, proven_deadline, deadline_evidence, next_step, source_ref, review_state, review_reason, is_historical, notify';
-  await t.sameRows('radar_team_private_client_alerts', 'event_key', cols, 'alertas gravados');
+  const cols = 'client_id, client_name_reported, unit, process_ref, alert_type, event_kind, summary, original_date, status, proven_deadline, deadline_evidence, next_step, source_ref, review_state, review_reason, is_historical, notify';
+  await t.sameRows('radar_team_private_client_alerts', 'source_ref', cols, 'alertas gravados');
   const events = await t.sameRows('radar_team_private_client_alert_events', 'operation, (before_data is not null)', 'operation, (before_data is not null) as had_before', 'eventos de auditoria');
   assert.ok(events.length > 0);
   assert.equal((await t.rows('radar_team_private_integrations', 'id', 'last_used_at is not null as used')).d1[0].used, 1, 'uso registrado');

@@ -9,6 +9,7 @@
 import { handleRest } from './rest.js';
 import { handleStorage } from './storage.js';
 import { handleRamon } from './ramon.js';
+import { handleOAuthMcp } from './oauth-mcp.js';
 import { makeContext } from './access.js';
 import { json, fromDbError, errorResponse } from './core.js';
 
@@ -46,6 +47,9 @@ export default {
       }
       if (path === '/functions/v1/ramon-alerts' || path.startsWith('/functions/v1/ramon-alerts/')) {
         return withHeaders(await handleRamon(request, env, url));
+      }
+      if (path === '/functions/v1/mcp') {
+        return withHeaders(await handleOAuthMcp(request, env));
       }
       if (path.startsWith('/storage/v1/object/')) {
         return withHeaders(await handleStorage(request, env, url));
