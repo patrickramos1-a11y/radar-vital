@@ -115,6 +115,11 @@ export async function ramonUpsertAlert(ctx, { p }) {
       notify: review === 'published' && !historical && (existing.notify || existing.review_state !== 'published' || existing.original_date !== date), updated_at: now,
     };
     statements.push(...await writeClientAlert(ctx, saved, existing));
+    // Data ou prazo novo reabre o alerta concluído no mural, para o prazo não ficar escondido.
+    if (saved.original_date !== existing.original_date || saved.proven_deadline !== existing.proven_deadline) {
+      statements.push(ctx.stmt(`UPDATE ${P}client_alert_progress SET completed_at = NULL, changed_by = ?
+        WHERE alert_id = ? AND completed_at IS NOT NULL`, ctx.actorId, alertId));
+    }
   } else {
     alertId = crypto.randomUUID();
     saved = {

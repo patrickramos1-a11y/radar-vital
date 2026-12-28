@@ -2,11 +2,15 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Collaborator } from '@/types/collaborator';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 
 export function useCollaborators() {
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  // O servidor só aceita mudar o cadastro com a sessão de PIN de um administrador.
+  const { sessionToken } = useAuth();
+  const session = sessionToken ?? '';
 
   const fetchCollaborators = useCallback(async () => {
     try {
@@ -61,6 +65,7 @@ export function useCollaborators() {
           initials,
           role: role || 'colaborador',
         } as any)
+        .setHeader('x-radar-session', session)
         .select()
         .single();
 
@@ -98,7 +103,7 @@ export function useCollaborators() {
       });
       return null;
     }
-  }, [toast]);
+  }, [toast, session]);
 
   const updateCollaborator = useCallback(async (
     id: string,
@@ -118,6 +123,7 @@ export function useCollaborators() {
       const { error } = await supabase
         .from('collaborators')
         .update(dbUpdates)
+        .setHeader('x-radar-session', session)
         .eq('id', id);
 
       if (error) throw error;
@@ -136,13 +142,14 @@ export function useCollaborators() {
       });
       return false;
     }
-  }, [toast]);
+  }, [toast, session]);
 
   const deleteCollaborator = useCallback(async (id: string): Promise<boolean> => {
     try {
       const { error } = await supabase
         .from('collaborators')
         .delete()
+        .setHeader('x-radar-session', session)
         .eq('id', id);
 
       if (error) throw error;
@@ -164,7 +171,7 @@ export function useCollaborators() {
       });
       return false;
     }
-  }, [toast]);
+  }, [toast, session]);
 
   const linkCollaboratorToUser = useCallback(async (
     collaboratorId: string,

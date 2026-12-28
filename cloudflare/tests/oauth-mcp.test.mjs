@@ -18,7 +18,9 @@ test('OAuth bearer verifies signature, issuer, audience and expiry', async () =>
   const request = (token) => new Request('https://radar.example/functions/v1/ramon-mcp', { headers: { Authorization: `Bearer ${token}` } });
   const token = await sign(claims);
   assert.deepEqual(await verifyOAuthBearer(request(token), env, get), { issuer: claims.iss, subject: claims.sub });
-  assert.equal(await verifyOAuthBearer(request(`${token.slice(0, -1)}x`), env, get), null);
+  // Troca o primeiro caractere da assinatura: o último tem bits de sobra e às vezes não muda nenhum byte.
+  const forged = token.replace(/\.([^.])([^.]*)$/, (_, first, rest) => `.${first === 'A' ? 'B' : 'A'}${rest}`);
+  assert.equal(await verifyOAuthBearer(request(forged), env, get), null);
   assert.equal(await verifyOAuthBearer(request(await sign({ ...claims, aud: 'other' })), env, get), null);
   assert.equal(await verifyOAuthBearer(request(await sign({ ...claims, exp: 1 })), env, get), null);
 });

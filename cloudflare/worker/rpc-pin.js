@@ -29,7 +29,7 @@ export async function sessionCollaborator(ctx, token) {
      WHERE s.token_hash = ?`, await sha256Hex(token));
   return row && later(row.expires_at) ? row : null;
 }
-const isTeamAdmin = async (ctx, id) => Boolean(await ctx.first("SELECT 1 AS ok FROM collaborators WHERE id = ? AND role = 'admin'", id));
+export const isTeamAdmin = async (ctx, id) => Boolean(await ctx.first("SELECT 1 AS ok FROM collaborators WHERE id = ? AND role = 'admin'", id));
 const isAlertAdmin = async (ctx, id) => Boolean(await ctx.first(`SELECT 1 AS ok FROM ${P}alert_admins WHERE collaborator_id = ?`, id));
 
 // PIN fraco: todos os dígitos iguais ou sequência crescente/decrescente.
@@ -80,11 +80,14 @@ async function pinEnter(ctx, { p_collaborator, p_pin, p_code = null }) {
       WHERE collaborator_id = ? AND pin_hash IS NULL AND enrollment_hash = ? AND enrollment_expires_at > ?`,
       await bcrypt.hash(p_pin, 10), p_collaborator, account.enrollment_hash, nowTs());
     if (!enrolled.meta.changes) return { ok: false };
-  } else if (p_code != null || !(await bcrypt.compare(p_pin, account.pin_hash))) {
-    const failures = account.blocked_until != null && !later(account.blocked_until, now) ? 1 : account.failures + 1;
-    await ctx.run(`UPDATE ${P}pin_accounts SET failures = ?, blocked_until = ? WHERE collaborator_id = ?`,
-      failures, account.failures >= 4 ? addMs(15 * 60_000) : null, p_collaborator);
-    return { ok: false };
+  } else {
+    // Conta a tentativa antes de conferir o PIN, num só comando: pedidos simultâneos não furam o
+    // limite de 5. O acerto zera a contagem logo abaixo.
+    const counted = await ctx.run(`UPDATE ${P}pin_accounts SET failures = CASE WHEN blocked_until IS NOT NULL THEN 1 ELSE failures + 1 END,
+      blocked_until = CASE WHEN failures >= 4 THEN ? ELSE NULL END
+      WHERE collaborator_id = ? AND enabled = 1 AND (blocked_until IS NULL OR julianday(blocked_until) <= julianday('now'))`, addMs(15 * 60_000), p_collaborator);
+    if (!counted.meta.changes) return { ok: false, blocked: true };
+    if (p_code != null || !(await bcrypt.compare(p_pin, account.pin_hash))) return { ok: false };
   }
   const token = randomHex(32);
   await ctx.db.batch([
@@ -149,15 +152,23 @@ async function clientAlertsRead(ctx, { p_token }) {
   const session = await sessionCollaborator(ctx, p_token);
   if (!session) return { ok: false };
   const admin = await isAlertAdmin(ctx, session.id);
-  const rows = await ctx.all(`SELECT * FROM ${P}client_alerts a WHERE a.review_state <> 'discarded' AND (? OR (a.review_state = 'published'
+  const rows = await ctx.all(`SELECT a.*, r.read_at, p.pinned_at, p.completed_at,
+      CASE WHEN a.review_state = 'published' AND EXISTS (
+        SELECT 1 FROM clients c WHERE c.id = a.client_id AND c.is_active = 1 AND c.client_type = 'AC'
+      ) THEN 1 ELSE 0 END AS can_update_progress
+    FROM ${P}client_alerts a
+    LEFT JOIN ${P}client_alert_reads r ON r.alert_id = a.id AND r.collaborator_id = ?
+    LEFT JOIN ${P}client_alert_progress p ON p.alert_id = a.id
+    WHERE a.review_state <> 'discarded' AND (? OR (a.review_state = 'published'
       AND a.client_id IN (SELECT x.client_id FROM ${P}alert_client_access x WHERE x.collaborator_id = ?)))
-    ORDER BY a.is_historical, a.original_date DESC LIMIT 400`, admin ? 1 : 0, session.id);
+    ORDER BY p.pinned_at IS NULL, a.is_historical, a.original_date DESC LIMIT 400`, session.id, admin ? 1 : 0, session.id);
   // jsonb_agg ordena de novo por (is_historical, original_date desc, updated_at desc).
   rows.sort((a, b) => a.is_historical - b.is_historical || String(b.original_date).localeCompare(String(a.original_date)) || Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const alerts = rows.map((row) => fromDb(`${P}client_alerts`, row)).map((a) => ({
     id: a.id, client_id: a.client_id, client_name: a.client_name_reported, unit: a.unit, alert_type: a.alert_type, event_kind: a.event_kind,
     summary: a.summary, original_date: a.original_date, status: a.status, proven_deadline: a.proven_deadline, deadline_evidence: a.deadline_evidence,
     next_step: a.next_step, review_state: a.review_state, review_reason: a.review_reason, is_historical: a.is_historical, notify: a.notify, updated_at: a.updated_at,
+    read_at: a.read_at, pinned_at: a.pinned_at, completed_at: a.completed_at, can_update_progress: Boolean(a.can_update_progress),
   }));
   return { ok: true, is_admin: admin, alerts };
 }
@@ -223,6 +234,58 @@ async function clientAlertReview(ctx, { p_token, p_id, p_action }) {
   return { ok: true };
 }
 
+const PROGRESS_ACTIONS = new Set(['read', 'unread', 'pin', 'unpin', 'complete', 'reopen']);
+
+async function clientAlertProgress(ctx, { p_token, p_alert_id, p_action }) {
+  const session = await sessionCollaborator(ctx, p_token);
+  if (!session) return { ok: false, error: 'forbidden' };
+  if (!PROGRESS_ACTIONS.has(p_action)) return { ok: false, error: 'invalid_action' };
+  if (typeof p_alert_id !== 'string' || !p_alert_id || p_alert_id.length > 128) return { ok: false, error: 'not_found' };
+
+  // Recheck carteira and session in the conditional write; missing and hidden are indistinguishable.
+  const scope = `SELECT a.id FROM ${P}client_alerts a
+    JOIN clients c ON c.id = a.client_id AND c.is_active = 1 AND c.client_type = 'AC'
+    WHERE a.id = ? AND a.review_state = 'published'
+    AND (EXISTS (SELECT 1 FROM ${P}alert_admins WHERE collaborator_id = ?)
+      OR EXISTS (SELECT 1 FROM ${P}alert_client_access WHERE collaborator_id = ? AND client_id = a.client_id))
+    AND EXISTS (SELECT 1 FROM ${P}sessions s
+      JOIN ${P}pin_accounts p ON p.collaborator_id = s.collaborator_id AND p.enabled = 1
+      JOIN collaborators co ON co.id = s.collaborator_id AND co.is_active = 1 AND co.is_service_account = 0
+      WHERE s.token_hash = ? AND s.collaborator_id = ? AND julianday(s.expires_at) > julianday('now'))`;
+  const scoped = [p_alert_id, session.id, session.id, await sha256Hex(p_token), session.id];
+  const reads = `${P}client_alert_reads`;
+  const progress = `${P}client_alert_progress`;
+  const stamp = nowTs();
+  let mutation;
+  if (p_action === 'read') {
+    mutation = ctx.stmt(`INSERT INTO ${reads} (alert_id, collaborator_id, read_at)
+      SELECT id, ?, ? FROM (${scope}) WHERE 1 ON CONFLICT (alert_id, collaborator_id) DO NOTHING`, session.id, stamp, ...scoped);
+  } else if (p_action === 'unread') {
+    mutation = ctx.stmt(`DELETE FROM ${reads} WHERE alert_id IN (${scope}) AND collaborator_id = ?`, ...scoped, session.id);
+  } else if (p_action === 'pin') {
+    mutation = ctx.stmt(`INSERT INTO ${progress} (alert_id, pinned_at, changed_by)
+      SELECT id, ?, ? FROM (${scope}) WHERE 1
+      ON CONFLICT (alert_id) DO UPDATE SET pinned_at = excluded.pinned_at, changed_by = excluded.changed_by
+      WHERE completed_at IS NULL AND pinned_at IS NULL`, stamp, session.id, ...scoped);
+  } else if (p_action === 'complete') {
+    mutation = ctx.stmt(`INSERT INTO ${progress} (alert_id, completed_at, changed_by)
+      SELECT id, ?, ? FROM (${scope}) WHERE 1
+      ON CONFLICT (alert_id) DO UPDATE SET pinned_at = NULL, completed_at = excluded.completed_at, changed_by = excluded.changed_by
+      WHERE completed_at IS NULL`, stamp, session.id, ...scoped);
+  } else {
+    const column = p_action === 'unpin' ? 'pinned_at' : 'completed_at';
+    mutation = ctx.stmt(`UPDATE ${progress} SET ${column} = NULL, changed_by = ?
+      WHERE alert_id IN (${scope}) AND ${column} IS NOT NULL`, session.id, ...scoped);
+  }
+  const [, reread] = await ctx.db.batch([mutation, ctx.stmt(`SELECT r.read_at, p.pinned_at, p.completed_at
+    FROM (${scope}) a LEFT JOIN ${reads} r ON r.alert_id = a.id AND r.collaborator_id = ?
+    LEFT JOIN ${progress} p ON p.alert_id = a.id`, ...scoped, session.id)]);
+  const result = reread.results?.[0];
+  if (!result) return { ok: false, error: 'not_found' };
+  if (p_action === 'pin' && result.completed_at) return { ok: false, error: 'already_completed' };
+  return { ok: true, ...result };
+}
+
 export const PIN_RPC = {
   radar_team_pin_enter: pinEnter,
   radar_team_pin_exit: pinExit,
@@ -233,5 +296,6 @@ export const PIN_RPC = {
   radar_team_pin_reset: pinReset,
   radar_team_alerts_read: alertsRead,
   radar_team_client_alerts_read: clientAlertsRead,
+  radar_team_client_alerts_progress: clientAlertProgress,
   radar_team_client_alert_review: clientAlertReview,
 };

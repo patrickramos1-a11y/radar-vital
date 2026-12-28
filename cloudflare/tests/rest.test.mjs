@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import worker from '../worker/index.js';
+import { sha256Hex } from '../worker/rpc-pin.js';
 import { sqliteD1 } from './d1-sqlite.mjs';
 
 const ORIGIN = 'https://radar.test';
@@ -88,4 +89,46 @@ test('regras de acesso do papel anon iguais às do Supabase', async () => {
   // Login do Supabase não existe aqui: sem usuário.
   const auth = await fetcher(`${ORIGIN}/auth/v1/user`);
   assert.equal(auth.status, 401);
+});
+
+test('pessoas: papel, ativação, cadastro e exclusão exigem sessão de administrador', async () => {
+  const { db, supabase } = setup();
+  const run = (sql, ...args) => db.raw.prepare(sql).run(...args);
+  const P = 'radar_team_private_';
+  run("INSERT INTO collaborators (id, name, initials, role) VALUES (?, 'Chefe', 'CH', 'admin')", id(11));
+  const tokens = { [id(10)]: 'a'.repeat(64), [id(11)]: 'b'.repeat(64) };
+  for (const [who, token] of Object.entries(tokens)) {
+    run(`INSERT INTO ${P}pin_accounts (collaborator_id) VALUES (?)`, who);
+    run(`INSERT INTO ${P}sessions (token_hash, collaborator_id, expires_at) VALUES (?, ?, '2099-01-01T00:00:00+00:00')`, await sha256Hex(token), who);
+  }
+  const people = () => supabase.from('collaborators');
+  const ana = () => db.raw.prepare('SELECT name, role, is_active, color FROM collaborators WHERE id = ?').get(id(10));
+  const before = { ...ana() };
+  const writes = (session) => [
+    people().update({ role: 'admin' }).eq('id', id(10)),
+    people().update({ color: '#000000', role: 'admin' }).eq('id', id(10)),
+    people().update({ is_active: false }).eq('id', id(11)),
+    people().update({ name: 'Patrick' }).eq('id', id(10)),
+    people().insert({ name: 'Novo', initials: 'NO', role: 'admin' }),
+    people().upsert({ id: id(10), name: 'Ana', initials: 'AN', role: 'admin' }),
+    people().delete().eq('id', id(11)),
+  ].map((query) => (session == null ? query : query.setHeader('x-radar-session', session)));
+  for (const session of [null, '', 'f'.repeat(64), tokens[id(10)]]) {
+    for (const query of writes(session)) {
+      const { error, status } = await query;
+      assert.equal(status, 403);
+      assert.equal(error.code, '42501');
+    }
+  }
+  assert.deepEqual({ ...ana() }, before);
+  assert.equal(db.raw.prepare('SELECT count(*) AS n FROM collaborators').get().n, 2);
+
+  assert.equal((await people().update({ color: '#123456', photo_url: null }).eq('id', id(10))).error, null);
+  assert.equal(ana().color, '#123456');
+  const admin = (query) => query.setHeader('x-radar-session', tokens[id(11)]);
+  assert.equal((await admin(people().update({ role: 'admin', name: 'Ana B' }).eq('id', id(10)))).error, null);
+  assert.equal(ana().role, 'admin');
+  const created = await admin(people().insert({ name: 'Novo', initials: 'NO' }).select().single());
+  assert.equal(created.data.role, 'colaborador');
+  assert.equal((await admin(people().delete().eq('id', created.data.id))).error, null);
 });

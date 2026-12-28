@@ -86,6 +86,15 @@ test('alertas da equipe: leitura por perfil e revisão', { skip, timeout: 180000
   const t = await twins();
   const same = async (name, args, label = name) => {
     const r = await t.call(name, args);
+    // Leitura, fixação e conclusão (migração 0011) só existem no D1: confere à parte e tira da comparação.
+    if (name === 'radar_team_client_alerts_read') {
+      for (const a of r.d1.result.alerts) {
+        const { read_at, pinned_at, completed_at, can_update_progress } = a;
+        assert.deepEqual({ read_at, pinned_at, completed_at, can_update_progress },
+          { read_at: null, pinned_at: null, completed_at: null, can_update_progress: a.review_state === 'published' }, label);
+        for (const key of ['read_at', 'pinned_at', 'completed_at', 'can_update_progress']) delete a[key];
+      }
+    }
     assert.deepEqual(normalize(r.d1), normalize(r.pg), label);
     return r;
   };
