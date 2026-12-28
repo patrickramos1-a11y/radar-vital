@@ -1,6 +1,6 @@
 # Estado de Execucao
 
-Atualizado em: 2026-12-27
+Atualizado em: 2026-12-28
 
 ## Ajustes do Radar indicados no Painel (publicação autorizada por Patrick em 2026-12-27)
 
@@ -10,11 +10,12 @@ Atualizado em: 2026-12-27
 - Banco: o D1 de produção já estava na migração 0010; nenhuma migração nova. O arquivo `supabase/migrations/20261208120000_pin_enrollment_visibility.sql` serve à equivalência dos testes; não foi aplicado no banco antigo.
 - O código no ar desde 2026-12-08 (migrações 0006 a 0010, Ramon e OAuth) estava fora da `main` e entrou junto nesta entrega.
 
-## Radar Vital — organização de alertas internos (EM REVISÃO)
+## Mural de alertas de clientes (PRONTO PARA PUBLICAR; aguarda OK do Patrick)
 
-- Leitura individual por PIN verificado. Fixação e conclusão compartilhadas respeitam o acesso às carteiras AC ou a administração privada de alertas. Conclusão retira o pin sem alterar o registro de origem nem gerar notificações. Auditoria apenas nas mudanças efetivas.
-- A busca na interface cobre os registros carregados; a consulta mantém o limite de 400. Nenhum alerta acumulado foi gravado e nenhuma rotina foi modificada.
-- Migração D1 0011 aditiva, não aplicada em produção. Comparar com os artefatos ativos, integrar interface em branch de revisão e validar migração/releitura antes de publicar.
+- Avisos e Lembretes › Alertas de clientes: busca, filtro por cliente e categoria, e grupos Fixados, Em revisão, Não lidos, Em andamento, Concluídos e Histórico.
+- Marcar como lido vale só para a pessoa. Fixar e concluir valem para a equipe e exigem acesso à carteira do cliente AC ou administração de alertas. Concluir tira a fixação. O alerta de origem não muda e nenhuma notificação é gerada; cada mudança efetiva fica registrada. Se o Ramon regravar um alerta concluído com data ou prazo novo, ele reabre.
+- A busca cobre os alertas carregados; a consulta mantém o limite de 400.
+- Banco: migração D1 0011, só acrescenta tabelas. Aplicar antes de publicar o Worker, porque a leitura nova depende dela.
 
 ## Ramon — MCP privado OAuth (IMPLEMENTADO; ATIVACAO FINAL PENDENTE)
 

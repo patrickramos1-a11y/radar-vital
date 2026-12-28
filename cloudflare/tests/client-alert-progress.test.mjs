@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sqliteD1 } from './d1-sqlite.mjs';
 import { PIN_RPC, sha256Hex } from '../worker/rpc-pin.js';
+import { ramonUpsertAlert } from '../worker/rpc-ramon.js';
 
 const P = 'radar_team_private_';
 const tokens = Object.fromEntries(['a', 'b', 'c', 'd'].map((x) => [x, x.repeat(64)]));
@@ -37,7 +38,7 @@ async function setup(t) {
   const read = async (who, id='old') => (await PIN_RPC.radar_team_client_alerts_read(ctx, { p_token: tokens[who] })).alerts.find((a) => a.id === id);
   const events = () => ctx.all(`SELECT action,collaborator_id FROM ${P}client_alert_progress_events ORDER BY id`);
   const source = () => ctx.first(`SELECT * FROM ${P}client_alerts WHERE id='old'`);
-  return { progress, read, events, run, source };
+  return { ctx, progress, read, events, run, source };
 }
 
 test('mark read/unread is private and idempotent', async (t) => {
@@ -89,4 +90,25 @@ test('cross-client, generic admin, review, inactive and revoked session are bloc
   assert.deepEqual(await progress('a','complete'),{ok:false,error:'not_found'});
   await run(`UPDATE ${P}pin_accounts SET enabled=0 WHERE collaborator_id='c'`);
   assert.deepEqual(await progress('c','unpin','cross'),{ok:false,error:'forbidden'});
+});
+
+test('Ramon: new date or deadline reopens a completed alert; same data keeps it completed', async (t) => {
+  const { ctx, progress, read, events, run } = await setup(t);
+  const client = '00000000-0000-4000-8000-000000000010';
+  await run("INSERT INTO clients (id,name,initials) VALUES (?, 'Fictício', 'TT')", client);
+  await run(`INSERT INTO ${P}integrations (id,label) VALUES ('ramon','Ramon') ON CONFLICT DO NOTHING`);
+  const ramon = Object.assign({}, ctx, { actorId: 'b', executor: 'gmail_projetos' });
+  const send = (extra) => ramonUpsertAlert(ramon, { p: { client_id: client, client_name: 'Fictício', unit: '', process_ref: 'P-9', alert_type: 'vistoria',
+    event_kind: 'vistoria', summary: 'Exemplo', original_date: '2027-01-10', status: 'Aberto', next_step: 'Conferir', source_ref: 'fonte-9', ...extra } });
+  const { ok, id } = await send();
+  assert.equal(ok, true);
+  await progress('c', 'complete', id);
+  assert.equal((await send({ summary: 'Só o texto mudou' })).id, id);
+  assert.ok((await read('c', id)).completed_at);
+  await send({ proven_deadline: '2027-01-20', deadline_evidence: 'Documento fictício' });
+  assert.equal((await read('c', id)).completed_at, null);
+  await progress('c', 'complete', id);
+  await send({ original_date: '2027-01-12' });
+  assert.equal((await read('c', id)).completed_at, null);
+  assert.deepEqual((await events()).map((e) => [e.action, e.collaborator_id]), [['complete', 'c'], ['reopen', 'b'], ['complete', 'c'], ['reopen', 'b']]);
 });
