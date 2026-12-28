@@ -15,6 +15,7 @@ import { TABLES } from './schema.generated.js';
 import { PgError, errorResponse, fromDbError, fromDb, toDb, json, nowTs, quoteId, uuid, columnKind } from './core.js';
 import { rowScope, checkRow } from './access.js';
 import { RPC, PUBLIC_RPC } from './rpc.js';
+import { sessionCollaborator, isTeamAdmin } from './rpc-pin.js';
 
 const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns', 'or', 'and', 'not.or', 'not.and']);
 const OPS = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' };
@@ -382,6 +383,16 @@ export async function deleteRows(ctx, table, params) {
   return (await ctx.all(sql, ...scope.args, ...filters.args)).map((row) => fromDb(table, row));
 }
 
+// O papel em collaborators decide quem redefine PIN: gravar pessoas exige sessão de PIN de
+// administrador. Só a aparência do perfil continua aberta, como o resto da API.
+const OPEN_PROFILE_COLUMNS = new Set(['color', 'initials', 'photo_url', 'is_central_only']);
+async function guardCollaborators(ctx, request, method, body) {
+  if (ctx.service) return;
+  if (method === 'PATCH' && Object.keys(body ?? {}).every((column) => OPEN_PROFILE_COLUMNS.has(column))) return;
+  const session = await sessionCollaborator(ctx, request.headers.get('x-radar-session'));
+  if (!session || !(await isTeamAdmin(ctx, session.id))) throw new PgError(403, '42501', 'Só um administrador, com o PIN, pode alterar o cadastro de pessoas.');
+}
+
 // ---------- HTTP ----------
 function parsePrefer(header = '') {
   const prefer = {};
@@ -446,6 +457,7 @@ export async function handleRest(ctx, request, path) {
       if (method === 'HEAD') return new Response(null, { status: 200, headers });
       return json(wantsObject ? singleOrError(rows) : rows, 200, headers);
     }
+    if (table === 'collaborators') await guardCollaborators(ctx, request, method, body);
     if (method === 'POST') {
       const rows = await insertRows(ctx, table, body, { columnsParam: search.get('columns'), prefer, onConflict: search.get('on_conflict') });
       if (!represent) return new Response(null, { status: 201 });

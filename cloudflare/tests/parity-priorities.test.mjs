@@ -4,6 +4,7 @@
 // retrato da produção e são testadas em rest.test.mjs). A guarda de identidade, que olha o papel, roda como anon.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sha256Hex } from '../worker/rpc-pin.js';
 import { twins, id, skip, normalize } from './twin.mjs';
 
 const C1 = id(10);
@@ -144,8 +145,13 @@ test('prioridades e tarefas: gatilhos de sincronia, entregas, estrela, comentár
   await direct('documento fora de ordem', "update master_plan_documents set revision = 2, payload = '{\"a\":2}' where document_key = ?", ['universo-ramos']);
   await direct('documento', "update master_plan_documents set revision = 1, payload = '{\"a\":2}' where document_key = ?", ['universo-ramos']);
   await t.pg.exec('grant insert, select on public.collaborators to anon');
+  // Só no D1 o cadastro de pessoas exige sessão de administrador; com ela, a guarda de login ainda recusa.
+  const chief = 'c'.repeat(64);
+  t.d1.raw.prepare("INSERT INTO collaborators (id, name, initials, role) VALUES (?, 'Chefe', 'CH', 'admin')").run(id(701));
+  t.d1.raw.prepare('INSERT INTO radar_team_private_pin_accounts (collaborator_id) VALUES (?)').run(id(701));
+  t.d1.raw.prepare("INSERT INTO radar_team_private_sessions (token_hash, collaborator_id, expires_at) VALUES (?, ?, '2099-01-01T00:00:00+00:00')").run(await sha256Hex(chief), id(701));
   await write('colaborador com login', 'insert into collaborators (name, initials, user_id) values ($1, $2, $3)', ['Z', 'ZZ', id(700)],
-    (s) => s.from('collaborators').insert({ name: 'Z', initials: 'ZZ', user_id: id(700) }), { anon: true });
+    (s) => s.from('collaborators').insert({ name: 'Z', initials: 'ZZ', user_id: id(700) }).setHeader('x-radar-session', chief), { anon: true });
 
   const tasks = await t.sameRows('tasks', 'title', 'title, client_id, status, completed, priority, weight, parent_task_id, sort_order, assigned_to, due_date, scheduled_for, completed_at is not null as c, priority_id is not null as p');
   await t.sameRows('priorities', 'title', 'title, client_id, status, weight, category, created_by, assigned_to, due_date, completed_at is not null as c, source_task_id is not null as st');

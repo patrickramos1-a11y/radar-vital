@@ -68,11 +68,13 @@ export function CollaboratorManager() {
   const saveEdit = async () => {
     if (!editingId || !editName.trim()) return;
     const initials = generateCollaboratorInitials(editName.trim());
+    const current = collaborators.find((c) => c.id === editingId);
+    // Nome e papel só vão quando mudam: exigem administrador; a cor, não.
     await updateCollaborator(editingId, {
-      name: editName.trim(),
+      ...(editName.trim() !== current?.name && { name: editName.trim() }),
+      ...(editRole !== current?.role && { role: editRole }),
       color: editColor,
       initials,
-      role: editRole,
     });
     setEditingId(null);
   };

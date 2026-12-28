@@ -31,11 +31,16 @@ async function validToken(secret, key, token) {
   return diff === 0;
 }
 
+// Tipos que o navegador mostra sem executar nada. O resto (HTML, SVG…) abre isolado do app:
+// o arquivo mora no mesmo endereço e, sem isso, um script nele leria a sessão de quem abrisse.
+const PASSIVE_TYPE = /^(image\/(png|jpeg|webp|gif|avif)|application\/pdf)$/;
+
 function serve(object) {
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set('ETag', object.httpEtag);
   if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'max-age=3600');
+  if (!PASSIVE_TYPE.test(headers.get('Content-Type') ?? '')) headers.set('Content-Security-Policy', 'sandbox');
   return new Response(object.body, { headers });
 }
 

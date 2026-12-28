@@ -29,7 +29,7 @@ export async function sessionCollaborator(ctx, token) {
      WHERE s.token_hash = ?`, await sha256Hex(token));
   return row && later(row.expires_at) ? row : null;
 }
-const isTeamAdmin = async (ctx, id) => Boolean(await ctx.first("SELECT 1 AS ok FROM collaborators WHERE id = ? AND role = 'admin'", id));
+export const isTeamAdmin = async (ctx, id) => Boolean(await ctx.first("SELECT 1 AS ok FROM collaborators WHERE id = ? AND role = 'admin'", id));
 const isAlertAdmin = async (ctx, id) => Boolean(await ctx.first(`SELECT 1 AS ok FROM ${P}alert_admins WHERE collaborator_id = ?`, id));
 
 // PIN fraco: todos os dígitos iguais ou sequência crescente/decrescente.
@@ -80,11 +80,14 @@ async function pinEnter(ctx, { p_collaborator, p_pin, p_code = null }) {
       WHERE collaborator_id = ? AND pin_hash IS NULL AND enrollment_hash = ? AND enrollment_expires_at > ?`,
       await bcrypt.hash(p_pin, 10), p_collaborator, account.enrollment_hash, nowTs());
     if (!enrolled.meta.changes) return { ok: false };
-  } else if (p_code != null || !(await bcrypt.compare(p_pin, account.pin_hash))) {
-    const failures = account.blocked_until != null && !later(account.blocked_until, now) ? 1 : account.failures + 1;
-    await ctx.run(`UPDATE ${P}pin_accounts SET failures = ?, blocked_until = ? WHERE collaborator_id = ?`,
-      failures, account.failures >= 4 ? addMs(15 * 60_000) : null, p_collaborator);
-    return { ok: false };
+  } else {
+    // Conta a tentativa antes de conferir o PIN, num só comando: pedidos simultâneos não furam o
+    // limite de 5. O acerto zera a contagem logo abaixo.
+    const counted = await ctx.run(`UPDATE ${P}pin_accounts SET failures = CASE WHEN blocked_until IS NOT NULL THEN 1 ELSE failures + 1 END,
+      blocked_until = CASE WHEN failures >= 4 THEN ? ELSE NULL END
+      WHERE collaborator_id = ? AND enabled = 1 AND (blocked_until IS NULL OR julianday(blocked_until) <= julianday('now'))`, addMs(15 * 60_000), p_collaborator);
+    if (!counted.meta.changes) return { ok: false, blocked: true };
+    if (p_code != null || !(await bcrypt.compare(p_pin, account.pin_hash))) return { ok: false };
   }
   const token = randomHex(32);
   await ctx.db.batch([
