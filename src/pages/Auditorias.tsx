@@ -75,7 +75,8 @@ const statusConfig: Record<
 
 export default function Auditorias() {
   const [searchParams] = useSearchParams();
-  const { collaborators, isAdmin } = useAuth();
+  const { collaborators, currentUser, isAdmin } = useAuth();
+  const canComplete = Boolean(isAdmin && currentUser?.name.trim().toLocaleLowerCase("pt-BR").startsWith("patrick"));
   const { clients } = useClients();
   const {
     audits,
@@ -465,6 +466,8 @@ export default function Auditorias() {
                               canEdit={
                                 isAdmin && selectedEffectiveStatus === "active"
                               }
+                              canChangeStatus={Boolean(currentUser && selectedEffectiveStatus === "active")}
+                              canComplete={canComplete}
                               collaborators={collaborators}
                               criteriaCount={selectedCriteria.length}
                               evaluatedCriteriaCount={
@@ -566,7 +569,7 @@ export default function Auditorias() {
         results={results.filter(
           (result) => result.auditClientItemId === criteriaItem?.id,
         )}
-        canEdit={isAdmin && selectedEffectiveStatus === "active"}
+        canEdit={canComplete && selectedEffectiveStatus === "active"}
         onSave={updateClientResult}
       />
     </AppLayout>
@@ -577,6 +580,8 @@ function AuditClientRow({
   item,
   clientName,
   canEdit,
+  canChangeStatus,
+  canComplete,
   collaborators,
   criteriaCount,
   evaluatedCriteriaCount,
@@ -586,6 +591,8 @@ function AuditClientRow({
   item: AuditClientItem;
   clientName: string;
   canEdit: boolean;
+  canChangeStatus: boolean;
+  canComplete: boolean;
   collaborators: Collaborator[];
   criteriaCount: number;
   evaluatedCriteriaCount: number;
@@ -643,7 +650,7 @@ function AuditClientRow({
     <tr className="align-top transition-colors hover:bg-muted/20">
       <td className="px-3 py-2 font-medium">{clientName}</td>
       <td className="px-3 py-2">
-        {canEdit ? (
+        {canChangeStatus ? (
           <select
             value={status}
             onChange={(event) =>
@@ -656,7 +663,10 @@ function AuditClientRow({
             )}
             aria-label={`Situação de ${clientName}`}
           >
-            {(Object.keys(statusConfig) as AuditClientStatus[]).map(
+            {(Object.keys(statusConfig) as AuditClientStatus[])
+              .filter((option) => canComplete || option === status ||
+                (option !== "completed" && (option !== "validated" || status === "completed")))
+              .map(
               (statusOption) => (
                 <option key={statusOption} value={statusOption}>
                   {statusConfig[statusOption].label}

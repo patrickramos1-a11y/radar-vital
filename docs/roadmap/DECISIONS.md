@@ -326,6 +326,19 @@ autenticados. Permissoes publicas dos dominios operacionais permanecem intactas.
 - A Gestao mantem a contagem separada de Planejados; a busca geral tambem pode
   encontra-los. O painel de peso Maxima mostra somente processos ativos.
 
+## D-030 - Situacao de auditoria por colaborador (2026-12-04)
+
+- Em auditoria ativa, colaboradores com sessao PIN verificada podem alterar a
+  situacao da empresa. A passagem para Concluida pertence apenas ao Patrick,
+  identificado por concessao privada vinculada ao seu UUID.
+- Validada pode ser escolhida por colaborador somente depois de Concluida;
+  nao serve para pular a aprovacao. A avaliacao dos criterios que conclui uma
+  empresa automaticamente permanece com Patrick.
+- O servidor obtem o autor da sessao, preserva observacao e responsavel quando
+  a alteracao vem de colaborador comum e registra o evento existente. Os RPCs
+  legados que aceitam autor informado pelo navegador sao retirados apos a
+  entrada do frontend novo.
+
 ## Decisoes pendentes
 
 

@@ -183,6 +183,20 @@
       "when": 1796075746603,
       "tag": "0025_index_ramon_oauth_grants_collaborator",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796416921646,
+      "tag": "0026_audit_status_session_authorization",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796416921647,
+      "tag": "0027_retire_legacy_audit_writers",
+      "breakpoints": true
     }
   ]
 }
